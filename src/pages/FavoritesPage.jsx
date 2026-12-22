@@ -1,13 +1,19 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import EmptyState from '../components/EmptyState'
+import LoadError from '../components/LoadError'
 import TourRow from '../components/TourRow'
+import { useLoad } from '../lib/api'
 import { useFavorites } from '../lib/favoritesContext'
-import { tours } from '../lib/tour'
+import { fetchToursByIds } from '../lib/tour'
 
 export default function FavoritesPage() {
   const { favs } = useFavorites()
   const navigate = useNavigate()
-  const shown = tours.filter((t) => favs.includes(t.contentid))
+  // 이 화면에서는 찜이 줄기만 하므로, 처음 찜 목록으로 한 번만 부르고 화면에서 거른다.
+  const [ids] = useState(favs)
+  const { data, error, retry } = useLoad(`favorites:${ids.join(',')}`, (signal) => fetchToursByIds(ids, signal))
+  const shown = data?.filter((t) => favs.includes(t.contentid)) ?? []
 
   return (
     <>
@@ -19,7 +25,11 @@ export default function FavoritesPage() {
       </section>
 
       <main className="wrap main">
-        {shown.length > 0 ? (
+        {error ? (
+          <LoadError error={error} onRetry={retry} />
+        ) : !data ? (
+          <p className="result-text">불러오는 중…</p>
+        ) : shown.length > 0 ? (
           <>
             <p className="result-text">찜한 곳 {shown.length}곳</p>
             <ul className="list">

@@ -8,7 +8,7 @@ export default function Thumb({ tour, large = false }) {
   return (
     <div className="tile">
       {showImage ? (
-        <img src={tour.image} alt={tour.title} onError={() => setFailed(true)} />
+        <img src={tour.image} alt={tour.title} loading="lazy" onError={() => setFailed(true)} />
       ) : (
         <div className={large ? 'tile-empty tile-empty-lg' : 'tile-empty'}>
           <svg

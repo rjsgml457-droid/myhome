@@ -1,14 +1,21 @@
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import EmptyState from '../components/EmptyState'
 import FavButton from '../components/FavButton'
+import LoadError from '../components/LoadError'
 import Thumb from '../components/Thumb'
-import { findTour } from '../lib/tour'
+import { useLoad } from '../lib/api'
+import { fetchTour } from '../lib/tour'
 
+// 다른 여행지로 옮겨 가면 새로 시작해, 앞의 여행지가 잠깐 보이지 않게 한다.
 export default function DetailPage() {
   const { contentid } = useParams()
+  return <Detail key={contentid} contentid={contentid} />
+}
+
+function Detail({ contentid }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const tour = findTour(contentid)
+  const { data: tour, error, retry } = useLoad(`tour:${contentid}`, (signal) => fetchTour(contentid, signal))
 
   // 앞 화면이 이 사이트 안에 있으면 그곳(검색 결과, 찜 목록)으로, 아니면 목록으로 돌아간다.
   const goBack = () => (location.key !== 'default' ? navigate(-1) : navigate('/'))
@@ -47,7 +54,7 @@ export default function DetailPage() {
                 <dt>분류</dt>
                 <dd>{tour.typeName}</dd>
                 <dt>주소</dt>
-                <dd>{tour.addr1}</dd>
+                <dd className={tour.addr1 ? '' : 'is-muted'}>{tour.addr1 || '주소 정보 없음'}</dd>
                 <dt>전화</dt>
                 <dd className={tour.tel ? '' : 'is-muted'}>{tour.telText}</dd>
               </dl>
@@ -59,13 +66,17 @@ export default function DetailPage() {
               <FavButton tour={tour} />
             </div>
           </article>
-        ) : (
+        ) : error?.code === 'not_found' ? (
           <EmptyState
             title="관광지를 찾을 수 없어요"
             body="주소가 바뀌었거나 없는 관광지예요. 목록에서 다시 골라 주세요."
             actionLabel="전체 보기"
             onAction={() => navigate('/')}
           />
+        ) : error ? (
+          <LoadError error={error} onRetry={retry} />
+        ) : (
+          <p className="result-text">불러오는 중…</p>
         )}
       </main>
     </>

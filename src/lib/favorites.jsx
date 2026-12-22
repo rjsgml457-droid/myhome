@@ -1,15 +1,13 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { FavoritesContext } from './favoritesContext'
-import { tours } from './tour'
+import { fetchToursByIds } from './tour'
 
 const KEY = 'myhome-favs-v2'
 
 function load() {
   try {
     const saved = JSON.parse(window.localStorage.getItem(KEY) ?? 'null')
-    if (!Array.isArray(saved)) return []
-    // 데이터에 없는 id는 무시한다.
-    return saved.filter((id) => tours.some((t) => t.contentid === id))
+    return Array.isArray(saved) ? saved.filter((id) => typeof id === 'string') : []
   } catch {
     return []
   }
@@ -17,6 +15,22 @@ function load() {
 
 export function FavoritesProvider({ children }) {
   const [favs, setFavs] = useState(load)
+
+  // 서버에 없는 id는 무시한다. 서버에 연결하지 못하면 그대로 둔다.
+  useEffect(() => {
+    const saved = load()
+    if (saved.length === 0) return
+    const controller = new AbortController()
+    fetchToursByIds(saved, controller.signal).then(
+      (tours) => {
+        const known = new Set(tours.map((t) => t.contentid))
+        const missing = new Set(saved.filter((id) => !known.has(id)))
+        if (missing.size > 0) setFavs((prev) => prev.filter((id) => !missing.has(id)))
+      },
+      () => {},
+    )
+    return () => controller.abort()
+  }, [])
 
   const toggle = useCallback((id) => {
     setFavs((prev) => {

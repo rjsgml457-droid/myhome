@@ -93,6 +93,7 @@ a {
 
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 
@@ -441,6 +442,16 @@ a {
   font-size: 16px;
   line-height: 1.65;
   color: var(--muted);
+}
+
+.more {
+  display: block;
+  margin: 24px auto 0;
+}
+
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: progress;
 }
 
 .btn-primary {

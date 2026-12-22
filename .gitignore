@@ -22,3 +22,16 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# 인증키와 비밀번호 (예시 파일만 올린다)
+.env*
+!.env.example
+*.pem
+*.key
+
+# 백엔드
+backend/.venv
+*.db
+*.db-*
+__pycache__
+.pytest_cache

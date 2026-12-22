@@ -1,0 +1,44 @@
+.data-main {
+  line-height: 1.5;
+}
+
+.data-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin-bottom: 16px;
+  font-size: 15px;
+}
+
+.data-status code {
+  font-family: ui-monospace, Consolas, monospace;
+  font-weight: 600;
+}
+
+.data-status button {
+  margin-left: auto;
+}
+
+.data-table {
+  font-size: 14px;
+}
+
+.data-table th,
+.data-table td {
+  white-space: nowrap;
+}
+
+.data-table .col-title {
+  font-weight: 600;
+}
+
+.data-table .col-overview {
+  min-width: 1100px;
+  white-space: normal;
+}
+
+.data-empty {
+  color: #5b6880;
+  font-style: italic;
+}
