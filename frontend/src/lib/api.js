@@ -7,14 +7,23 @@ export class ApiError extends Error {
   }
 }
 
-export async function getJson(url, signal) {
-  const res = await fetch(url, { signal })
+const OFFLINE = '서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.'
+
+// 서버가 준 문장이 있으면 그대로, 없으면 연결 안내를 보여 준다.
+export const errorText = (error) => (error.code ? error.message : OFFLINE)
+
+async function request(url, options) {
+  const res = await fetch(url, options)
+  if (res.status === 204) return null
   const data = await res.json().catch(() => null)
-  if (!res.ok || !data) {
-    throw new ApiError(data?.code, data?.message ?? '서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.')
-  }
+  if (!res.ok || !data) throw new ApiError(data?.code, data?.message ?? OFFLINE)
   return data
 }
+
+export const getJson = (url, signal) => request(url, { signal })
+
+export const sendJson = (method, url, body) =>
+  request(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 
 // 한 번 받은 값을 기억해 두면, 뒤로 왔을 때 바로 그려져 보던 위치가 유지된다.
 const cache = new Map()

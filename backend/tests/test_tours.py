@@ -1,40 +1,12 @@
-import json
-from pathlib import Path
-
 import httpx
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
-from sqlalchemy.pool import StaticPool
 
-from app.db import get_session, make_engine
-from app.main import app
 from app.models import Review
 from app.tour_api import TourApi, TourApiError, to_tour
 from scripts.sync_tours import replace_tours
 
-MOCK = json.loads(Path(__file__).with_name("mockTours.json").read_text(encoding="utf-8"))["items"]
-TOURS = [to_tour(item) for item in MOCK]
-
-
-@pytest.fixture
-def engine():
-    engine = make_engine(
-        "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
-    )
-    replace_tours(engine, TOURS)
-    return engine
-
-
-@pytest.fixture
-def client(engine):
-    def override():
-        with Session(engine) as session:
-            yield session
-
-    app.dependency_overrides[get_session] = override
-    yield TestClient(app)
-    app.dependency_overrides.clear()
+from .conftest import MOCK, TOURS
 
 
 def titles(client, **params):

@@ -2,6 +2,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import EmptyState from '../components/EmptyState'
 import FavButton from '../components/FavButton'
 import LoadError from '../components/LoadError'
+import ReviewSection from '../components/reviews/ReviewSection'
 import Thumb from '../components/Thumb'
 import { useLoad } from '../lib/api'
 import { fetchTour } from '../lib/tour'
@@ -45,27 +46,30 @@ function Detail({ contentid }) {
 
       <main className="wrap main">
         {tour ? (
-          <article className="row detail">
-            <div className="detail-body">
-              <div className="row-region">{tour.region}</div>
-              <h1 className="disp hd detail-title">{tour.title}</h1>
-              <p className="detail-overview">{tour.overview}</p>
-              <dl className="facts">
-                <dt>분류</dt>
-                <dd>{tour.typeName}</dd>
-                <dt>주소</dt>
-                <dd className={tour.addr1 ? '' : 'is-muted'}>{tour.addr1 || '주소 정보 없음'}</dd>
-                <dt>전화</dt>
-                <dd className={tour.tel ? '' : 'is-muted'}>{tour.telText}</dd>
-              </dl>
-            </div>
-            <div className="stub stub-detail">
-              <span className="notch n1" />
-              <span className="notch n2" />
-              <Thumb tour={tour} large />
-              <FavButton tour={tour} />
-            </div>
-          </article>
+          <>
+            <article className="row detail">
+              <div className="detail-body">
+                <div className="row-region">{tour.region}</div>
+                <h1 className="disp hd detail-title">{tour.title}</h1>
+                <p className="detail-overview">{tour.overview}</p>
+                <dl className="facts">
+                  <dt>분류</dt>
+                  <dd>{tour.typeName}</dd>
+                  <dt>주소</dt>
+                  <dd className={tour.addr1 ? '' : 'is-muted'}>{tour.addr1 || '주소 정보 없음'}</dd>
+                  <dt>전화</dt>
+                  <dd className={tour.tel ? '' : 'is-muted'}>{tour.telText}</dd>
+                </dl>
+              </div>
+              <div className="stub stub-detail">
+                <span className="notch n1" />
+                <span className="notch n2" />
+                <Thumb tour={tour} large />
+                <FavButton tour={tour} />
+              </div>
+            </article>
+            <ReviewSection tour={tour} onChange={retry} />
+          </>
         ) : error?.code === 'not_found' ? (
           <EmptyState
             title="관광지를 찾을 수 없어요"

@@ -5,6 +5,8 @@
       "name": "myhome-dev",
       "runtimeExecutable": "npm",
       "runtimeArgs": [
+        "--prefix",
+        "frontend",
         "run",
         "dev"
       ],

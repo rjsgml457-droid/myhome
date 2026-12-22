@@ -1,6 +1,6 @@
 # 주말출발 데이터베이스 — 테이블 설계서
 
-작성일 2026-12-22 · 버전 v0.1 · 상태 설계 단계, Supabase에는 아직 만들지 않음 · 전체 기획은 [BACKEND_PRD.md](BACKEND_PRD.md)
+작성일 2026-12-22 · 버전 v0.1 · 상태 Supabase(`korea-tour`)에 적용함 · 전체 기획은 [BACKEND_PRD.md](BACKEND_PRD.md)
 
 ## 1. 한눈에 보기
 
@@ -104,9 +104,7 @@ erDiagram
 이름 검색용 인덱스는 만들지 않는다. "포함" 검색에는 일반 인덱스가 듣지 않고, 12건에는 필요도 없다. 실제 데이터로 바꿔 검색이 느려지면 `pg_trgm` 확장을 검토한다.
 
 ## 3. 만드는 SQL
-아래 SQL과 4장의 조회는 2026-12-22에 임시 PostgreSQL(PGlite)에서 가상 데이터 12건으로 실행해 확인했다. Supabase에서는 아직 실행하지 않았다.
-
-개발할 때는 이 내용을 Alembic 첫 마이그레이션으로 옮긴다. 그 뒤로는 마이그레이션이 기준이 되고, 구조를 바꾸면 이 문서도 함께 고친다.
+아래 SQL은 Alembic 첫 마이그레이션(`backend/migrations/versions/0001_create_tables.py`)이고, 2026-12-22에 Supabase에 적용했다. `backend` 폴더에서 `.venv\Scripts\python -m alembic upgrade head`로 실행한다. 스키마는 `migrations/env.py`가 만든다. 이제 마이그레이션이 기준이고, 구조를 바꾸면 `models.py`와 이 문서도 함께 고친다.
 
 ```sql
 create schema app;
@@ -152,6 +150,7 @@ create index comments_review_id_id_idx on app.comments (review_id, id);
 alter table app.tours enable row level security;
 alter table app.reviews enable row level security;
 alter table app.comments enable row level security;
+alter table app.alembic_version enable row level security;
 ```
 
 - 백엔드는 테이블을 만든 계정으로 접속하므로 RLS의 영향을 받지 않는다. 다른 계정으로 접속하게 바꾸면 권한과 정책을 따로 줘야 한다.

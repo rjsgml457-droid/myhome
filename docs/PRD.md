@@ -87,14 +87,14 @@ React + Vite 프런트엔드를 완성해 **Cloudflare에 배포하는 것까지
 ## 7. 기술 메모
 - 스택: React 19 + Vite, 화면 이동은 `react-router-dom`(`BrowserRouter`).
 - 폴더 구성
-  - `src/pages/`: `BrowsePage`, `FavoritesPage`, `DetailPage`
-  - `src/components/`: `Layout`, `TourRow`, `FavButton`, `Thumb`, `EmptyState`
-  - `src/lib/tour.js`: 값 변환을 한곳에 모음(분류 코드→이름, `addr1`→지역명, 빈 `tel`→안내 문구, 이름 검색). 서버에서 받은 값도 같은 함수를 거친다.
-  - `src/lib/favorites.jsx`, `favoritesContext.js`: 찜 저장(`localStorage` 키 `myhome-favs-v2`)과 화면 공유
-  - `src/index.css`: 전체 스타일(글꼴 Black Han Sans, IBM Plex Sans KR은 `index.html`에서 불러옴)
-- API 연동 준비: 명세는 `src/data/tourApiSpec.js`, 호출은 `src/lib/tourApi.js`. 인증키는 `.env.local`의 `TOUR_API_KEY`에 두고 개발 서버(`vite.config.js`의 `/tour-api`)가 붙인다. 배포할 때는 같은 일을 하는 서버 쪽 코드가 따로 필요하다.
+  - `frontend/src/pages/`: `BrowsePage`, `FavoritesPage`, `DetailPage`
+  - `frontend/src/components/`: `Layout`, `TourRow`, `FavButton`, `Thumb`, `EmptyState`
+  - `frontend/src/lib/tour.js`: 값 변환을 한곳에 모음(분류 코드→이름, `addr1`→지역명, 빈 `tel`→안내 문구, 이름 검색). 서버에서 받은 값도 같은 함수를 거친다.
+  - `frontend/src/lib/favorites.jsx`, `favoritesContext.js`: 찜 저장(`localStorage` 키 `myhome-favs-v2`)과 화면 공유
+  - `frontend/src/index.css`: 전체 스타일(글꼴 Black Han Sans, IBM Plex Sans KR은 `frontend/index.html`에서 불러옴)
+- API 연동 준비: 명세는 `frontend/src/data/tourApiSpec.js`, 호출은 `frontend/src/lib/tourApi.js`. 인증키는 `.env.local`의 `TOUR_API_KEY`에 두고 개발 서버(`frontend/vite.config.js`의 `/tour-api`)가 붙인다. 배포할 때는 같은 일을 하는 서버 쪽 코드가 따로 필요하다.
 - Cloudflare: `public/_redirects`에 `/* /index.html 200`을 넣어, 새로고침해도 `/place/...` 같은 주소가 열리게 한다.
-- 빌드: `npm run build`로 만든 `dist` 폴더를 올린다. 린트(`npm run lint`)는 경고 없이 통과한다.
+- 빌드: `frontend` 폴더에서 `npm run build`로 만든 `dist` 폴더를 올린다. 린트(`npm run lint`)는 경고 없이 통과한다.
 
 ## 8. 열린 질문
 - Cloudflare 배포는 Pages에 GitHub 저장소를 연결하는 방식으로 할지 정해야 한다.

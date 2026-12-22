@@ -281,6 +281,28 @@ a {
   border-radius: 4px;
 }
 
+.row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.rating {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.rating .star {
+  color: #e0a800;
+}
+
+.rating-count {
+  margin-left: 4px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
 .stub {
   position: relative;
   display: flex;

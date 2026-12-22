@@ -1,4 +1,4 @@
-"""docs/DB_DESIGN.md의 테이블. 댓글은 댓글 API를 만들 때 추가한다."""
+"""docs/DB_DESIGN.md의 테이블. 구조를 바꾸면 migrations에도 추가한다."""
 
 from datetime import datetime
 
@@ -39,3 +39,17 @@ class Review(Base):
 
 
 Index("reviews_contentid_id_idx", Review.contentid, Review.id.desc())
+
+
+class Comment(Base):
+    __tablename__ = "comments"
+
+    id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True)
+    review_id: Mapped[int] = mapped_column(ForeignKey("app.reviews.id", ondelete="CASCADE"))
+    nickname: Mapped[str] = mapped_column(Text, server_default="익명")
+    password_hash: Mapped[str] = mapped_column(Text)
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+Index("comments_review_id_id_idx", Comment.review_id, Comment.id)

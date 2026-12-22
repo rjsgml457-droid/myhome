@@ -1,6 +1,6 @@
 # 주말출발 백엔드 — 기획서
 
-작성일 2026-12-22 · 버전 v0.1 · 상태 여행지 API와 실제 데이터, 화면 연결 완료. 후기·댓글과 Supabase 연결 전 · 화면 기획은 [PRD.md](PRD.md)
+작성일 2026-12-22 · 버전 v0.1 · 상태 여행지, 후기, 댓글과 Supabase 연결까지 내 PC에서 동작. 배포 전 · 화면 기획은 [PRD.md](PRD.md)
 
 ## 1. 목적
 화면이 JSON 파일 대신 서버와 데이터베이스에서 여행지를 읽게 하고, 로그인 없이 쓰는 **여행지별 후기**를 더한다.
@@ -31,14 +31,14 @@ React 화면 ──/api──▶ FastAPI ──▶ Supabase PostgreSQL
 ```
 
 - 화면은 Supabase에 직접 접속하지 않는다. 비밀번호 확인과 입력 검사를 모두 FastAPI에서 하기 때문이다.
-- 백엔드는 같은 저장소의 `backend/` 폴더에 둔다.
+- 화면은 `frontend/`, 백엔드는 `backend/` 폴더에 둔다. 켜는 방법은 [README](../README.md)에 있다.
 
 ## 4. 데이터
 
 테이블은 `tours`, `reviews`, `comments` 세 개다. 만드는 SQL과 조회 방법은 [DB_DESIGN.md](DB_DESIGN.md)에 있다. 여행지 하나에 후기가 여러 개, 후기 하나에 댓글이 여러 개 달린다.
 
 ### 4.1 `tours` 여행지
-화면이 실제로 쓰는 값만 담는다. 이름은 TourAPI와 같게 두어 `src/lib/tour.js`의 `toTour()`를 그대로 쓴다.
+화면이 실제로 쓰는 값만 담는다. 이름은 TourAPI와 같게 두어 `frontend/src/lib/tour.js`의 `toTour()`를 그대로 쓴다.
 
 | 컬럼 | 형식 | 화면에서의 쓰임 |
 |---|---|---|
@@ -160,18 +160,19 @@ React 화면 ──/api──▶ FastAPI ──▶ Supabase PostgreSQL
 ## 7. Supabase 설정
 - **전용 스키마**: 테이블을 `public`이 아닌 `app` 스키마에 만든다. `public`의 새 테이블은 프로젝트 설정에 따라 Supabase Data API로 외부에 열릴 수 있고, 그러면 `password_hash`까지 읽힐 수 있다. `app`은 Data API 노출 목록에 넣지 않고, 테이블마다 RLS도 켜 둔다.
 - **연결 방식**: 공유 풀러의 세션 모드(포트 5432)를 쓴다. 직접 연결은 무료 요금제에서 IPv6만 된다.
-- **연결 정보**: `backend/.env`의 `DATABASE_URL`에만 둔다. 지금 `.gitignore`는 `.env`를 막지 않으므로 **파일을 만들기 전에 `backend/.env`를 추가한다**. 화면 코드나 `VITE_` 변수에는 넣지 않는다.
+- **프로젝트**: 서울 리전의 `korea-tour`.
+- **연결 정보**: git에 올라가지 않는 `backend/.env`에만 둔다. 주소는 `DATABASE_URL`, 비밀번호는 `DATABASE_PASSWORD`에 나눠 넣는다. 화면 코드나 `VITE_` 변수에는 넣지 않는다.
 - **무료 요금제**: 7일 동안 활동이 적으면 프로젝트가 멈출 수 있고, 백업을 내려받을 수 없다.
 
 참고: [연결 방식](https://supabase.com/docs/guides/database/connecting-to-postgres), [Data API 보안](https://supabase.com/docs/guides/api/securing-your-api), [무료 프로젝트 일시 정지](https://supabase.com/docs/guides/platform/free-project-pausing) (2026-12-22 확인)
 
 ## 8. 화면 연결
-2026-12-22에 둘러보기, 상세, 찜 화면을 서버에 연결했다. 후기와 댓글 화면은 아직이다.
+2026-12-22에 둘러보기, 상세, 찜 화면을 서버에 연결하고, 상세 화면에 후기와 댓글을 넣었다.
 
 - 둘러보기: 입력이 멈추고 0.3초 뒤에 검색한다. 20곳씩 보여 주고 "더 보기"로 잇는다.
 - 찜: 서버에 없는 여행지의 찜은 세지 않는다. 서버에 연결하지 못하면 찜을 그대로 둔다.
 - 서버에 연결하지 못하면 "다시 시도" 안내를 보여 준다.
-- 개발 서버(`vite.config.js`)가 `/api/`를 `http://127.0.0.1:8000`으로 넘긴다.
+- 개발 서버(`frontend/vite.config.js`)가 `/api/`를 `http://127.0.0.1:8000`으로 넘긴다.
 - 사진은 공공누리 조건에 따라 화면 아래에 출처(한국관광공사)를 표시한다.
 
 ## 9. 여행지 데이터와 남은 결정
@@ -192,7 +193,7 @@ React 화면 ──/api──▶ FastAPI ──▶ Supabase PostgreSQL
 
 ### 아직 정할 것
 1. **축제 기간과 전화번호를 추가할지**: 테이블 컬럼과 호출이 늘어난다.
-2. **FastAPI를 올릴 곳**: Supabase는 DB만 맡으므로 FastAPI 서버를 올릴 곳이 따로 필요하다. 정하기 전에 화면만 배포하면 여행지가 나오지 않는다. 화면과 주소가 달라지므로 CORS 허용 주소와 화면의 API 주소도 설정해야 한다.
+2. **FastAPI를 올릴 곳**: Supabase는 DB만 맡으므로 FastAPI 서버를 올릴 곳이 따로 필요하다. 정하기 전에 화면만 배포하면 여행지가 나오지 않는다. 화면과 주소가 달라지므로 CORS 허용 주소와 화면의 API 주소도 설정해야 한다. 중간 서버를 거치면 모든 방문자가 같은 IP로 보여 횟수 제한을 함께 쓰게 되므로, 실제 방문자 IP를 읽는 설정도 필요하다.
 
 ## 10. 폴더와 도구
 
@@ -214,10 +215,10 @@ backend/
   .env.example
 ```
 
-FastAPI, Uvicorn, SQLAlchemy 2, psycopg 3, Alembic, pydantic-settings, argon2-cffi를 쓰고, 테스트는 pytest와 httpx로 한다. 테스트는 실제 데이터를 건드리지 않게 별도 스키마 `app_test`에서 돌린다.
+FastAPI, Uvicorn, SQLAlchemy 2, psycopg 3, Alembic, pydantic-settings, argon2-cffi를 쓰고, 테스트는 pytest와 httpx로 한다. 테스트는 실제 데이터를 건드리지 않게 메모리 속 SQLite에서 돌린다.
 
 ## 11. 만드는 순서
-진행 상황(2026-12-22): 1~3번을 했다. 다만 Supabase 대신 내 PC의 SQLite 파일(`backend/dev.db`)을 쓰고 있고 Alembic은 아직이다. `backend/.env`에 `DATABASE_URL`을 넣으면 Supabase를 쓴다. 받은 값은 개발용 화면 `/backend-data`에서 표로 볼 수 있다.
+진행 상황(2026-12-22): 1~5번을 했다. `backend/.env`의 `DATABASE_URL`을 비우면 Supabase 대신 내 PC의 SQLite 파일(`backend/dev.db`)을 쓴다. 받은 값은 개발용 화면 `/backend-data`에서 표로 볼 수 있다.
 
 1. Supabase 프로젝트 만들기(직접), `.gitignore`와 `backend/` 준비, `/api/health`로 연결 확인
 2. 테이블 만들기, 여행지 데이터 넣기

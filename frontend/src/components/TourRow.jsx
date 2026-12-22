@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import FavButton from './FavButton'
+import Rating from './reviews/Rating'
 import Thumb from './Thumb'
 
 export default function TourRow({ tour }) {
@@ -9,7 +10,10 @@ export default function TourRow({ tour }) {
         <div className="row-region">{tour.region}</div>
         <div className="nm disp">{tour.title}</div>
         <p className="clamp row-overview">{tour.overview}</p>
-        <span className="chip">{tour.typeName}</span>
+        <div className="row-meta">
+          <span className="chip">{tour.typeName}</span>
+          <Rating tour={tour} />
+        </div>
       </Link>
       <div className="stub">
         <span className="notch n1" />
