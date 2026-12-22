@@ -5,12 +5,12 @@
 """
 
 import sys
-from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import delete, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
+from app.clock import today
 from app.config import settings
 from app.db import engine
 from app.models import Base, Review, Tour
@@ -21,14 +21,14 @@ TYPES = {"12": "관광지", "14": "문화시설", "39": "음식점"}
 PER_GROUP = 10
 # 최근 수정순 10곳에 들지 않아도 꼭 넣을 곳: 경복궁(검색창 예시)
 ALWAYS = ("126508",)
-KST = timezone(timedelta(hours=9))
 
 
 def collect(api: TourApi) -> list[dict]:
-    today = datetime.now(KST).strftime("%Y%m%d")
+    start = today().strftime("%Y%m%d")
     # arrange=Q: 대표 이미지가 있는 것만, 최근 수정순
     common = {"arrange": "Q", "numOfRows": PER_GROUP, "pageNo": 1}
     ids = list(ALWAYS)
+    dates = {}
     for area, name in AREAS.items():
         counts = []
         for type_id, type_name in TYPES.items():
@@ -36,15 +36,17 @@ def collect(api: TourApi) -> list[dict]:
             ids += [item["contentid"] for item in found]
             counts.append(f"{type_name} {len(found)}")
         # 지난 축제를 빼려고 축제는 행사 기능으로 받는다.
-        found = api.get("searchFestival2", lDongRegnCd=area, eventStartDate=today, **common)
+        found = api.get("searchFestival2", lDongRegnCd=area, eventStartDate=start, **common)
         ids += [item["contentid"] for item in found]
+        for item in found:
+            dates[item["contentid"]] = {k: item.get(k) for k in ("eventstartdate", "eventenddate")}
         counts.append(f"축제 {len(found)}")
         print(f"{name}: {', '.join(counts)}")
 
     ids = list(dict.fromkeys(ids))
     # 소개는 상세 기능에만 있어 한 곳씩 부른다.
     details = [api.get("detailCommon2", contentId=i) for i in ids]
-    return [to_tour(items[0]) for items in details if items]
+    return [to_tour({**items[0], **dates.get(items[0]["contentid"], {})}) for items in details if items]
 
 
 def replace_tours(target: Engine, tours: list[dict]) -> int:

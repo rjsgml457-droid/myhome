@@ -50,6 +50,7 @@ React 화면 ──/api──▶ FastAPI ──▶ Supabase PostgreSQL
 | `firstimage` | text, 기본 `''` | 대표 이미지 |
 | `overview` | text, 기본 `''` | 소개 |
 | `mapx`, `mapy` | double precision, 비울 수 있음 | 아직 안 씀. 지도용 경도·위도 |
+| `eventstartdate`, `eventenddate` | date, 비울 수 있음 | 축제 기간과 예정·진행 중·끝남 표시 |
 
 `areacode`는 옮기지 않는다. 화면에서 쓰지 않고, 실제 API에서도 삭제 예정이다. 지역 필터를 만들 때 법정동 코드 컬럼을 새로 추가한다.
 
@@ -87,7 +88,7 @@ React 화면 ──/api──▶ FastAPI ──▶ Supabase PostgreSQL
 
 | 메서드와 주소 | 하는 일 |
 |---|---|
-| `GET /api/tours` | 목록과 검색. `q` 이름 검색, `ids` 찜 목록용 id(쉼표로 구분, 최대 100개), `limit`(기본 50, 최대 200), `offset`. 이름순 |
+| `GET /api/tours` | 목록과 검색. `q` 이름 검색, `ids` 찜 목록용 id(쉼표로 구분, 최대 100개), `limit`(기본 50, 최대 200), `offset`. 이름순. 끝난 축제는 빼고, `ids`로 부를 때만 함께 준다 |
 | `GET /api/tours/{contentid}` | 여행지 상세 |
 | `GET /api/tours/{contentid}/reviews` | 후기 목록, 최신순. `limit`(기본 20, 최대 50), `before_id` |
 | `POST /api/tours/{contentid}/reviews` | 후기 쓰기 |
@@ -111,6 +112,7 @@ React 화면 ──/api──▶ FastAPI ──▶ Supabase PostgreSQL
       "contentid": "126510", "contenttypeid": "39", "title": "광장시장",
       "addr1": "서울특별시 종로구 창경궁로 88", "tel": "", "firstimage": "",
       "overview": "빈대떡, 마약김밥…", "mapx": 126.9998, "mapy": 37.5701,
+      "eventstartdate": null, "eventenddate": null,
       "rating_avg": 4.3, "review_count": 12
     }
   ],
@@ -189,10 +191,10 @@ React 화면 ──/api──▶ FastAPI ──▶ Supabase PostgreSQL
 ### 실제 데이터의 특징
 - 호출 제한은 기능마다 하루 1,000회와, 짧은 시간에 50회(1분 안에 풀림)다. 상세를 한 곳씩 불러야 해서 한 번 실행에 2~3분 걸린다.
 - 143곳 중 121곳은 전화번호가 비어 있다. 필요하면 `detailIntro2`의 문의처 필드를 추가로 받아야 한다.
-- 축제 기간은 저장하지 않아 화면에 나오지 않는다. 시간이 지나면 끝난 축제가 남을 수 있다.
+- 축제 기간은 축제 검색(`searchFestival2`)에서 받아 저장한다. 끝난 축제는 한국 날짜 기준으로 목록과 검색에서 빠지고, 찜 목록과 상세에는 "끝난 축제"로 남는다.
 
 ### 아직 정할 것
-1. **축제 기간과 전화번호를 추가할지**: 테이블 컬럼과 호출이 늘어난다.
+1. **전화번호를 더 채울지**: 한 곳마다 호출이 한 번씩 늘어난다.
 2. **FastAPI를 올릴 곳**: Supabase는 DB만 맡으므로 FastAPI 서버를 올릴 곳이 따로 필요하다. 정하기 전에 화면만 배포하면 여행지가 나오지 않는다. 화면과 주소가 달라지므로 CORS 허용 주소와 화면의 API 주소도 설정해야 한다. 중간 서버를 거치면 모든 방문자가 같은 IP로 보여 횟수 제한을 함께 쓰게 되므로, 실제 방문자 IP를 읽는 설정도 필요하다.
 
 ## 10. 폴더와 도구

@@ -19,6 +19,8 @@ erDiagram
         text overview
         double mapx
         double mapy
+        date eventstartdate
+        date eventenddate
     }
     reviews {
         bigint id PK
@@ -63,6 +65,7 @@ erDiagram
 | `overview` | text | 불가 | `''` | 소개. 문단은 줄바꿈으로 나눈다 |
 | `mapx` | double precision | 가능 | | 경도 |
 | `mapy` | double precision | 가능 | | 위도 |
+| `eventstartdate`, `eventenddate` | date | 가능 | | 축제 시작일과 종료일. 축제가 아니면 NULL |
 
 - `contentid`를 숫자가 아닌 문자열로 둔다. 화면의 주소와 찜 저장 값이 문자열이라 형식을 맞춘다.
 - 글자 컬럼은 값이 없으면 NULL 대신 `''`로 둔다. TourAPI도 빈 문자열로 주고, 화면이 한 가지 경우만 처리하면 된다.
@@ -104,7 +107,7 @@ erDiagram
 이름 검색용 인덱스는 만들지 않는다. "포함" 검색에는 일반 인덱스가 듣지 않고, 12건에는 필요도 없다. 실제 데이터로 바꿔 검색이 느려지면 `pg_trgm` 확장을 검토한다.
 
 ## 3. 만드는 SQL
-아래 SQL은 Alembic 첫 마이그레이션(`backend/migrations/versions/0001_create_tables.py`)이고, 2026-12-22에 Supabase에 적용했다. `backend` 폴더에서 `.venv\Scripts\python -m alembic upgrade head`로 실행한다. 스키마는 `migrations/env.py`가 만든다. 이제 마이그레이션이 기준이고, 구조를 바꾸면 `models.py`와 이 문서도 함께 고친다.
+아래 SQL은 `backend/migrations/versions/`의 Alembic 마이그레이션 0001과 0002이고, 2026-12-22에 Supabase에 적용했다. `backend` 폴더에서 `.venv\Scripts\python -m alembic upgrade head`로 실행한다. 스키마는 `migrations/env.py`가 만든다. 이제 마이그레이션이 기준이고, 구조를 바꾸면 `models.py`와 이 문서도 함께 고친다.
 
 ```sql
 create schema app;
@@ -151,6 +154,9 @@ alter table app.tours enable row level security;
 alter table app.reviews enable row level security;
 alter table app.comments enable row level security;
 alter table app.alembic_version enable row level security;
+
+-- 0002_add_event_dates.py
+alter table app.tours add column eventstartdate date, add column eventenddate date;
 ```
 
 - 백엔드는 테이블을 만든 계정으로 접속하므로 RLS의 영향을 받지 않는다. 다른 계정으로 접속하게 바꾸면 권한과 정책을 따로 줘야 한다.
@@ -169,10 +175,11 @@ left join (
   group by contentid
 ) r using (contentid)
 where t.title ilike :pattern escape '\'
+  and (t.eventenddate is null or t.eventenddate >= :today)
 order by t.title, t.contentid
 limit :limit offset :offset;
 ```
-`:pattern`은 검색어의 `\`, `%`, `_` 앞에 `\`를 붙인 뒤 양쪽에 `%`를 더한 값이다. 검색어가 없으면 `%`를 넣는다. 전체 개수(`total`)는 같은 조건으로 따로 센다. `rating_avg`는 `numeric`이라 그대로 내보내면 JSON에서 문자열이 될 수 있으므로, 응답 모양에서 `float`으로 정한다. 목록은 이름순이다.
+`:pattern`은 검색어의 `\`, `%`, `_` 앞에 `\`를 붙인 뒤 양쪽에 `%`를 더한 값이다. 검색어가 없으면 `%`를 넣는다. 전체 개수(`total`)는 같은 조건으로 따로 센다. `rating_avg`는 `numeric`이라 그대로 내보내면 JSON에서 문자열이 될 수 있으므로, 응답 모양에서 `float`으로 정한다. 목록은 이름순이다. `:today`는 한국 날짜이고, 끝난 축제를 뺀다. 찜 목록(`ids`)과 상세에는 이 조건을 쓰지 않는다.
 
 **후기 목록** (`GET /api/tours/{contentid}/reviews`)
 ```sql
@@ -200,6 +207,7 @@ where id = :id;
 |---|---|
 | `contentid`, `contenttypeid`, `title`, `addr1`, `tel`, `firstimage`, `overview` | `<br>`은 줄바꿈으로 바꾸고, 다른 태그는 지우고, `&amp;` 같은 표기는 글자로 되돌린다 |
 | `mapx`, `mapy` | 문자열을 숫자로. 빈 값과 0은 NULL로 |
+| `eventstartdate`, `eventenddate` | `searchFestival2` 응답에서 가져온다. `20261222` 모양을 날짜로, 잘못된 값은 NULL로 |
 
 이미 있는 `contentid`는 새 값으로 덮어쓴다. 새 목록에 없는 여행지는 지우되, 후기가 달린 곳은 남긴다.
 
@@ -210,5 +218,4 @@ where id = :id;
 |---|---|
 | 지역 필터 | `tours`에 법정동 코드 `ldong_regn_cd`, `ldong_signgu_cd` |
 | 신고와 숨김 | `reports` 테이블, `reviews`와 `comments`에 `hidden_at` |
-| 축제 기간 | `tours`에 `eventstartdate`, `eventenddate` |
 | 사진 | 사진 테이블과 Supabase Storage |

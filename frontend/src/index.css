@@ -288,6 +288,34 @@ a {
   gap: 8px 14px;
 }
 
+.period {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.period-status {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  background: #dfe6fb;
+  color: var(--cobalt);
+}
+
+.period-status.is-ongoing {
+  background: var(--yellow);
+  color: var(--ink);
+}
+
+.period-status.is-ended {
+  background: #e3e6eb;
+  color: var(--muted);
+}
+
 .rating {
   font-size: 15px;
   font-weight: 600;

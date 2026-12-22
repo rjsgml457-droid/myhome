@@ -1,9 +1,10 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from ..clock import today
 from ..db import get_session
 from ..models import Review, Tour
 from ..schemas import TourList, TourOut
@@ -55,6 +56,9 @@ def list_tours(
         if len(id_list) > MAX_IDS:
             raise HTTPException(422, f"ids는 {MAX_IDS}개까지 넣을 수 있어요.")
         conditions.append(Tour.contentid.in_(id_list))
+    else:
+        # 끝난 축제는 둘러보기와 검색에서 뺀다. 찜 목록(ids)에서는 사라지지 않게 그대로 준다.
+        conditions.append(or_(Tour.eventenddate.is_(None), Tour.eventenddate >= today()))
 
     total = session.scalar(select(func.count()).select_from(Tour).where(*conditions))
     rows = session.execute(

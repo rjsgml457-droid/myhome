@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import FavButton from './FavButton'
+import PeriodStatus from './PeriodStatus'
 import Rating from './reviews/Rating'
 import Thumb from './Thumb'
 
@@ -12,6 +13,12 @@ export default function TourRow({ tour }) {
         <p className="clamp row-overview">{tour.overview}</p>
         <div className="row-meta">
           <span className="chip">{tour.typeName}</span>
+          {tour.period && (
+            <span className="period">
+              <PeriodStatus status={tour.period.status} />
+              {tour.period.text}
+            </span>
+          )}
           <Rating tour={tour} />
         </div>
       </Link>

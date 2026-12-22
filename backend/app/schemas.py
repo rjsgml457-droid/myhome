@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints
@@ -14,6 +14,8 @@ class TourOut(BaseModel):
     overview: str
     mapx: float | None
     mapy: float | None
+    eventstartdate: date | None
+    eventenddate: date | None
     rating_avg: float | None
     review_count: int
 

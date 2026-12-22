@@ -1,10 +1,12 @@
+from datetime import date
+
 import httpx
 import pytest
 from sqlalchemy.orm import Session
 
 from app.models import Review
 from app.tour_api import TourApi, TourApiError, to_tour
-from scripts.sync_tours import replace_tours
+from scripts.sync_tours import AREAS, collect, replace_tours
 
 from .conftest import MOCK, TOURS
 
@@ -102,3 +104,41 @@ def test_errors_share_one_shape(client):
     assert (missing.status_code, missing.json()["code"]) == (404, "not_found")
     assert (invalid.status_code, invalid.json()["code"]) == (422, "invalid_input")
     assert set(missing.json()) == set(invalid.json()) == {"code", "message"}
+
+
+def test_ended_festival_only_in_ids_and_detail(client, engine, monkeypatch):
+    festival = to_tour(
+        {**MOCK[0], "contentid": "900", "title": "눈꽃축제", "eventstartdate": "20261220", "eventenddate": "20261225"}
+    )
+    replace_tours(engine, [*TOURS, festival])
+
+    monkeypatch.setattr("app.routers.tours.today", lambda: date(2026, 12, 25))
+    data = client.get("/api/tours", params={"q": "눈꽃"}).json()
+    assert data["total"] == 1
+    assert (data["items"][0]["eventstartdate"], data["items"][0]["eventenddate"]) == ("2026-12-20", "2026-12-25")
+
+    monkeypatch.setattr("app.routers.tours.today", lambda: date(2026, 12, 26))
+    assert client.get("/api/tours", params={"q": "눈꽃"}).json() == {"items": [], "total": 0}
+    assert client.get("/api/tours").json()["total"] == 12
+    assert titles(client, ids="900") == ["눈꽃축제"]
+    assert client.get("/api/tours/900").status_code == 200
+
+
+def test_bad_event_dates_become_empty():
+    tour = to_tour({**MOCK[0], "eventstartdate": "", "eventenddate": "20261399"})
+    assert (tour["eventstartdate"], tour["eventenddate"]) == (None, None)
+
+
+def test_collect_adds_festival_dates():
+    class Api:
+        def get(self, operation, **params):
+            if operation == "searchFestival2":
+                return [{"contentid": "900", "eventstartdate": "20261220", "eventenddate": "20270105"}]
+            if operation == "detailCommon2":
+                return [{**MOCK[0], "contentid": params["contentId"]}]
+            return []
+
+    tours = {t["contentid"]: t for t in collect(Api())}
+    assert len(AREAS) > 1 and set(tours) == {"126508", "900"}
+    assert (tours["900"]["eventstartdate"], tours["900"]["eventenddate"]) == (date(2026, 12, 20), date(2027, 1, 5))
+    assert tours["126508"]["eventstartdate"] is None

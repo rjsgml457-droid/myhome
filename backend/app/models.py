@@ -1,6 +1,6 @@
 """docs/DB_DESIGN.md의 테이블. 구조를 바꾸면 migrations에도 추가한다."""
 
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Integer, MetaData, SmallInteger, Text, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -22,6 +22,9 @@ class Tour(Base):
     overview: Mapped[str] = mapped_column(Text, server_default="")
     mapx: Mapped[float | None]
     mapy: Mapped[float | None]
+    # 축제만 값이 있다.
+    eventstartdate: Mapped[date | None]
+    eventenddate: Mapped[date | None]
 
 
 class Review(Base):

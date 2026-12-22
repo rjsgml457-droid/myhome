@@ -1,4 +1,5 @@
 import { getJson } from './api'
+import { toPeriod } from './period'
 
 // TourAPI contenttypeid → 화면에 보여 줄 분류 이름
 const TYPE_NAMES = {
@@ -27,6 +28,7 @@ export function toTour(item) {
       .slice(0, 2)
       .join(' ')
       .replace(/(통합특별시|특별자치도|특별자치시|특별시|광역시)/, ''),
+    period: toPeriod(item.eventstartdate, item.eventenddate),
     typeName: TYPE_NAMES[item.contenttypeid] ?? '기타',
     tel,
     telText: tel || '전화번호 정보 없음',

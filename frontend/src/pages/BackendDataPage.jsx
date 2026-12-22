@@ -13,6 +13,8 @@ const COLUMNS = [
   'tel',
   'mapx',
   'mapy',
+  'eventstartdate',
+  'eventenddate',
   'rating_avg',
   'review_count',
   'firstimage',

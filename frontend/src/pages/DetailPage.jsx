@@ -2,6 +2,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import EmptyState from '../components/EmptyState'
 import FavButton from '../components/FavButton'
 import LoadError from '../components/LoadError'
+import PeriodStatus from '../components/PeriodStatus'
 import ReviewSection from '../components/reviews/ReviewSection'
 import Thumb from '../components/Thumb'
 import { useLoad } from '../lib/api'
@@ -55,6 +56,15 @@ function Detail({ contentid }) {
                 <dl className="facts">
                   <dt>분류</dt>
                   <dd>{tour.typeName}</dd>
+                  {tour.period && (
+                    <>
+                      <dt>기간</dt>
+                      <dd className="period">
+                        <PeriodStatus status={tour.period.status} />
+                        {tour.period.text}
+                      </dd>
+                    </>
+                  )}
                   <dt>주소</dt>
                   <dd className={tour.addr1 ? '' : 'is-muted'}>{tour.addr1 || '주소 정보 없음'}</dd>
                   <dt>전화</dt>

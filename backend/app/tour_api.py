@@ -3,6 +3,7 @@
 import html
 import re
 import time
+from datetime import date, datetime
 from urllib.parse import unquote
 
 import httpx
@@ -45,12 +46,21 @@ def clean_text(value: str | None) -> str:
     return html.unescape(re.sub(r"</?[a-zA-Z][^>]*>", "", text)).strip()
 
 
+def to_date(value: str | None) -> date | None:
+    try:
+        return datetime.strptime(value or "", "%Y%m%d").date()
+    except ValueError:
+        return None
+
+
 def to_tour(item: dict) -> dict:
-    """detailCommon2의 항목을 tours 테이블의 값으로 바꾼다."""
+    """API 항목을 tours 테이블의 값으로 바꾼다. 축제 날짜는 searchFestival2에만 있다."""
     tour = {name: clean_text(item.get(name)) for name in TEXT_FIELDS}
     for name in ("mapx", "mapy"):
         # 좌표가 없으면 빈 값이나 0으로 온다.
         tour[name] = float(item.get(name) or 0) or None
+    for name in ("eventstartdate", "eventenddate"):
+        tour[name] = to_date(item.get(name))
     return tour
 
 
