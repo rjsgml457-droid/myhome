@@ -30,7 +30,8 @@
 - **화면**: `main`에 push하면 Pages가 자동으로 올린다.
 - **백엔드**: `main`에 push하면 Workers Builds가 자동으로 올린다. `backend` 폴더가 바뀔 때만 실행한다.
   - 루트 디렉터리 `backend`, 빌드 명령 없음, 배포 명령 `uv run pywrangler deploy`
-  - 빌드 변수 `SKIP_DEPENDENCY_INSTALL=1`: 내 PC용 `requirements.txt`를 설치하지 않는다.
+  - 빌드 변수 `SKIP_DEPENDENCY_INSTALL=1`: 빌드 서버가 패키지를 미리 설치하지 않게 한다. 배포 명령이 `uv.lock`대로 설치한다.
+  - `backend`에 `requirements.txt`를 만들면 배포가 멈춘다. 내 PC용 패키지는 `requirements-dev.txt`에 적는다.
   - 결과는 Cloudflare의 `myhome-api` → Deployments에서 본다.
 - **패키지 버전**: `backend/pyproject.toml`을 고치면 `backend` 폴더에서 `uv lock`을 실행해 `uv.lock`도 함께 올린다.
 

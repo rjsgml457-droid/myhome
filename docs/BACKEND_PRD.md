@@ -222,7 +222,7 @@ backend/
   scripts/sync_tours.py  실제 여행지를 받아 tours에 넣기
   scripts/connect_cloudflare.py  Cloudflare와 Supabase 잇기
   tests/
-  requirements.txt     내 PC용 패키지
+  requirements-dev.txt 내 PC용 패키지
   pyproject.toml       Workers용 패키지
   wrangler.jsonc       Workers 설정
   .env.example
