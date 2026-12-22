@@ -9,6 +9,6 @@
   "preview_urls": false,
   // DB가 있는 서울 가까이에서 실행한다.
   "placement": { "region": "aws:ap-northeast-2" },
-  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "00000000000000000000000000000001" }],
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "c0fc5d15879b4d8cb0eeb66ab9c912d8" }],
   "observability": { "enabled": true, "traces": { "enabled": true } }
 }
