@@ -20,12 +20,12 @@
         "uvicorn",
         "app.main:app",
         "--app-dir",
-        "backend",
+        "backend/src",
         "--port",
         "8000",
         "--reload",
         "--reload-dir",
-        "backend/app"
+        "backend/src"
       ],
       "port": 8000
     }

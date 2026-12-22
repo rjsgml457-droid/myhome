@@ -13,12 +13,18 @@ router = APIRouter(prefix="/api", tags=["신고"])
 HIDE_AFTER = 3
 
 
-def report(session: Session, request: Request, model: type[Review | Comment], post_id: int, reason: str) -> ReportOut:
-    # 글을 잠가, 동시에 온 신고도 빠짐없이 센다.
-    post = session.get(model, post_id, with_for_update=True)
+def find_post(session: Session, model: type[Review | Comment], post_id: int, **options) -> Review | Comment:
+    post = session.get(model, post_id, **options)
     if post is None or post.hidden_at is not None:
         raise HTTPException(404, "글을 찾을 수 없어요. 이미 지워졌을 수 있어요.")
-    check_report_limit(request, model.__tablename__, post_id)
+    return post
+
+
+def report(session: Session, request: Request, model: type[Review | Comment], post_id: int, reason: str) -> ReportOut:
+    find_post(session, model, post_id)
+    check_report_limit(session, request, model.__tablename__, post_id)
+    # 글을 잠가, 동시에 온 신고도 빠짐없이 센다.
+    post = find_post(session, model, post_id, with_for_update=True, populate_existing=True)
 
     column = Report.review_id if model is Review else Report.comment_id
     session.add(Report(**{column.key: post_id}, reason=reason))

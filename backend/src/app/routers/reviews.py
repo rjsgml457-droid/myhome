@@ -71,11 +71,11 @@ def list_reviews(
 @router.post("/tours/{contentid}/reviews", status_code=201, summary="후기 쓰기")
 def create_review(contentid: str, data: ReviewIn, request: Request, session: SessionDep) -> ReviewOut:
     check_tour(session, contentid)
-    check_write_limit(request)
+    check_write_limit(session, request)
     review = Review(
         contentid=contentid,
         nickname=data.nickname,
-        password_hash=hash_password(data.password),
+        password_hash=hash_password(session, data.password),
         rating=data.rating,
         body=data.body,
     )
@@ -87,7 +87,7 @@ def create_review(contentid: str, data: ReviewIn, request: Request, session: Ses
 @router.patch("/reviews/{review_id}", summary="후기 수정")
 def edit_review(review_id: PostId, data: ReviewEdit, request: Request, session: SessionDep) -> ReviewOut:
     review = find_review(session, review_id)
-    check_password(request, "review", review_id, data.password, review.password_hash)
+    check_password(session, request, "review", review_id, data.password, review.password_hash)
     review.rating = data.rating
     review.body = data.body
     review.updated_at = func.now()
@@ -98,6 +98,6 @@ def edit_review(review_id: PostId, data: ReviewEdit, request: Request, session: 
 @router.post("/reviews/{review_id}/delete", status_code=204, summary="후기와 달린 댓글 삭제")
 def delete_review(review_id: PostId, data: PasswordIn, request: Request, session: SessionDep) -> None:
     review = find_review(session, review_id)
-    check_password(request, "review", review_id, data.password, review.password_hash)
+    check_password(session, request, "review", review_id, data.password, review.password_hash)
     session.delete(review)
     session.commit()

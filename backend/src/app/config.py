@@ -1,11 +1,11 @@
-from pathlib import Path
-from typing import Literal, Self
+"""내 PC에서 쓰는 설정. Workers에서는 읽지 않는다."""
 
-from pydantic import model_validator
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL, make_url
 
-BACKEND_DIR = Path(__file__).resolve().parent.parent
+BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
@@ -20,21 +20,6 @@ class Settings(BaseSettings):
     database_url: str = ""
     database_password: str = ""
     tour_api_key: str = ""
-    # production이면 빌드된 화면도 함께 내보낸다.
-    app_env: Literal["development", "production"] = "development"
-    # 앞단 서버가 방문자 IP를 담아 주는 헤더. 방문자가 꾸밀 수 없는 헤더만 넣는다.
-    client_ip_header: str = ""
-
-    @model_validator(mode="after")
-    def check_production(self) -> Self:
-        # 빠뜨리면 글이 임시 SQLite 파일에 쌓이다가 서버를 다시 켤 때 사라진다.
-        if self.production and not self.database_url.strip():
-            raise ValueError("배포할 때는 DATABASE_URL이 꼭 필요해요.")
-        return self
-
-    @property
-    def production(self) -> bool:
-        return self.app_env == "production"
 
     @property
     def sqlalchemy_url(self) -> URL:

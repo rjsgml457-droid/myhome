@@ -1,7 +1,6 @@
 import pytest
 
 from app.config import Settings
-from app.security import write_limiter
 
 URL = "/api/tours/126508/reviews"
 REVIEW = {"nickname": " 여행자 ", "password": "test-pass", "rating": 4, "body": " 좋아요 "}
@@ -9,13 +8,13 @@ REVIEW = {"nickname": " 여행자 ", "password": "test-pass", "rating": 4, "body
 
 def write(client, url=URL, **changes):
     # 도배 제한은 따로 시험한다.
-    write_limiter.hits.clear()
+    client.clear_limits()
     return client.post(url, json={**REVIEW, **changes})
 
 
 def write_comment(client, review_id, **changes):
     data = {"password": "test-pass", "body": "저도요", **changes}
-    write_limiter.hits.clear()
+    client.clear_limits()
     return client.post(f"/api/reviews/{review_id}/comments", json=data)
 
 
@@ -30,7 +29,7 @@ def test_write_and_list(client):
 
     listed = client.get(URL)
     assert [r["nickname"] for r in listed.json()["items"]] == ["익명", "여행자"]
-    assert "password" not in res.text + listed.text and "argon2" not in res.text + listed.text
+    assert "password" not in res.text + listed.text and "$" not in res.text + listed.text
     tour = client.get("/api/tours/126508").json()
     assert (tour["rating_avg"], tour["review_count"]) == (4, 2)
 

@@ -75,3 +75,16 @@ class Report(Base):
 
 Index("reports_review_id_idx", Report.review_id)
 Index("reports_comment_id_idx", Report.comment_id)
+
+
+class RateLimit(Base):
+    """횟수 제한 기록. key는 IP를 되돌릴 수 없게 바꾼 값이고, 시간이 지나면 지운다."""
+
+    __tablename__ = "rate_limits"
+
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    hits: Mapped[int]
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+Index("rate_limits_expires_at_idx", RateLimit.expires_at)

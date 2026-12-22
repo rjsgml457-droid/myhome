@@ -3,7 +3,7 @@
 from alembic import context
 from sqlalchemy import text
 
-from app.db import engine
+from app.db import local_engine
 from app.models import Base
 
 # 변경 기록 테이블도 외부에 열리지 않는 app 스키마에 둔다.
@@ -22,6 +22,7 @@ if context.is_offline_mode():
         context.execute(create_schema)
         context.run_migrations()
 else:
+    engine = local_engine()
     if engine.dialect.name != "postgresql":
         raise SystemExit("backend/.env에 DATABASE_URL이 없어요. SQLite 테이블은 서버를 켤 때 만들어져요.")
     with engine.connect() as connection:

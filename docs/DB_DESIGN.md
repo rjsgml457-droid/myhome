@@ -90,7 +90,7 @@ erDiagram
 | `id` | bigint | 불가 | 자동 증가 | **기본 키** |
 | `contentid` | text | 불가 | | **외래 키** → `tours.contentid`. 후기가 있는 여행지는 지울 수 없다 |
 | `nickname` | text | 불가 | `'익명'` | 1~20자, 공백만 있을 수 없다. 중복 가능 |
-| `password_hash` | text | 불가 | | Argon2 해시. API 응답과 로그에 넣지 않는다 |
+| `password_hash` | text | 불가 | | bcrypt 해시. API 응답과 로그에 넣지 않는다 |
 | `rating` | smallint | 불가 | | 1~5 |
 | `body` | text | 불가 | | 1~1000자, 공백만 있을 수 없다 |
 | `created_at` | timestamptz | 불가 | 현재 시각 | 쓴 시각 |
@@ -104,7 +104,7 @@ erDiagram
 | `id` | bigint | 불가 | 자동 증가 | **기본 키** |
 | `review_id` | bigint | 불가 | | **외래 키** → `reviews.id`. 후기를 지우면 함께 지워진다 |
 | `nickname` | text | 불가 | `'익명'` | 1~20자, 공백만 있을 수 없다 |
-| `password_hash` | text | 불가 | | Argon2 해시. API 응답과 로그에 넣지 않는다 |
+| `password_hash` | text | 불가 | | bcrypt 해시. API 응답과 로그에 넣지 않는다 |
 | `body` | text | 불가 | | 1~300자, 공백만 있을 수 없다 |
 | `created_at` | timestamptz | 불가 | 현재 시각 | 쓴 시각 |
 | `hidden_at` | timestamptz | 가능 | | 신고로 숨긴 시각. NULL이면 보인다 |
@@ -123,7 +123,16 @@ erDiagram
 
 `review_id`와 `comment_id` 중 하나만 값이 있다. 신고한 사람의 정보는 저장하지 않는다.
 
-### 2.5 인덱스
+### 2.5 `app.rate_limits`
+도배, 비밀번호 대입, 중복 신고를 막는 횟수 기록이다. 시간이 지난 줄은 지운다.
+
+| 컬럼 | 타입 | NULL | 기본값 | 설명 |
+|---|---|---|---|---|
+| `key` | text | 불가 | | 기본 키. 방문자 IP와 하는 일을 비밀 값과 섞어 되돌릴 수 없게 바꾼 값 |
+| `hits` | integer | 불가 | | 횟수 |
+| `expires_at` | timestamptz | 불가 | | 이 시각이 지나면 처음부터 다시 센다 |
+
+### 2.6 인덱스
 
 | 인덱스 | 쓰는 곳 |
 |---|---|
@@ -134,7 +143,7 @@ erDiagram
 이름 검색용 인덱스는 만들지 않는다. "포함" 검색에는 일반 인덱스가 듣지 않고, 12건에는 필요도 없다. 실제 데이터로 바꿔 검색이 느려지면 `pg_trgm` 확장을 검토한다.
 
 ## 3. 만드는 SQL
-아래 SQL은 `backend/migrations/versions/`의 Alembic 마이그레이션 0001~0003이고, 2026-12-22에 Supabase에 적용했다. `backend` 폴더에서 `.venv\Scripts\python -m alembic upgrade head`로 실행한다. 스키마는 `migrations/env.py`가 만든다. 이제 마이그레이션이 기준이고, 구조를 바꾸면 `models.py`와 이 문서도 함께 고친다.
+아래 SQL은 `backend/migrations/versions/`의 Alembic 마이그레이션 0001~0004이고, 2026-12-22에 Supabase에 적용했다. `backend` 폴더에서 `.venv\Scripts\python -m alembic upgrade head`로 실행한다. 스키마는 `migrations/env.py`가 만든다. 이제 마이그레이션이 기준이고, 구조를 바꾸면 `models.py`와 이 문서도 함께 고친다.
 
 ```sql
 create schema app;
@@ -202,6 +211,20 @@ create index reports_review_id_idx on app.reports (review_id);
 create index reports_comment_id_idx on app.reports (comment_id);
 
 alter table app.reports enable row level security;
+
+-- 0004_add_rate_limits.py
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
+
+create table app.rate_limits (
+  key         text primary key,
+  hits        integer not null,
+  expires_at  timestamptz not null
+);
+
+create index rate_limits_expires_at_idx on app.rate_limits (expires_at);
+
+alter table app.rate_limits enable row level security;
 ```
 
 - 백엔드는 테이블을 만든 계정으로 접속하므로 RLS의 영향을 받지 않는다. 다른 계정으로 접속하게 바꾸면 권한과 정책을 따로 줘야 한다.

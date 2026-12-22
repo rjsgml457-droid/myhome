@@ -62,7 +62,7 @@ React 화면 ──/api──▶ FastAPI ──▶ Supabase PostgreSQL
 | `id` | bigint, 자동 증가, 기본 키 | |
 | `contentid` | text, `tours` 참조 | 후기가 있는 여행지는 지울 수 없다 |
 | `nickname` | text | 1~20자, 비우면 "익명" |
-| `password_hash` | text | Argon2 해시. **응답에 절대 넣지 않는다** |
+| `password_hash` | text | bcrypt 해시. **응답에 절대 넣지 않는다** |
 | `rating` | smallint | 1~5 |
 | `body` | text | 앞뒤 공백을 뺀 1~1000자 |
 | `created_at` | timestamptz | 기본 현재 시각 |
@@ -77,7 +77,7 @@ React 화면 ──/api──▶ FastAPI ──▶ Supabase PostgreSQL
 | `id` | bigint, 자동 증가, 기본 키 | |
 | `review_id` | bigint, `reviews` 참조 | 후기를 지우면 함께 삭제 |
 | `nickname` | text | 1~20자, 비우면 "익명" |
-| `password_hash` | text | Argon2 해시. 응답에 넣지 않는다 |
+| `password_hash` | text | bcrypt 해시. 응답에 넣지 않는다 |
 | `body` | text | 앞뒤 공백을 뺀 1~300자 |
 | `created_at` | timestamptz | 기본 현재 시각 |
 
@@ -153,22 +153,23 @@ React 화면 ──/api──▶ FastAPI ──▶ Supabase PostgreSQL
 ## 6. 익명 게시판 안전장치
 로그인이 없어 누가 썼는지 알 수 없으므로, 첫 버전부터 다음을 넣는다.
 
-- **비밀번호**: 4~64자. Argon2 해시로만 저장하고 로그에 남기지 않는다. 잊으면 찾을 수 없다고 입력 칸 옆에 안내한다.
+- **비밀번호**: 4~64자. bcrypt 해시로만 저장하고(계산은 DB의 pgcrypto가 한다) 로그에 남기지 않는다. 잊으면 찾을 수 없다고 입력 칸 옆에 안내한다.
 - **비밀번호 대입 막기**: 같은 IP가 같은 글에 10분 동안 5번 틀리면 잠시 막는다.
 - **도배 막기**: 같은 IP는 후기와 댓글을 합쳐 1분에 5개까지 쓴다.
 - **신고**: 서로 다른 IP 3곳에서 신고하면 글을 숨긴다. 숨긴 글은 목록, 별점 평균, 개수에서 빠지고 작성자도 볼 수 없다. 지우지는 않아 되살릴 수 있다. 같은 IP는 같은 글을 하루에 한 번, 모두 합쳐 10분에 10번까지 신고한다.
 - **IP 구분**: 배포한 서버에서는 Cloudflare가 적어 주는 `CF-Connecting-IP`로 방문자를 구분한다. 방문자가 꾸밀 수 있는 `X-Forwarded-For`는 쓰지 않는다. IPv6는 앞 64비트가 같으면 한 사람으로 본다.
-- **IP 처리**: 위 횟수를 세는 동안 서버 메모리에만 두고 DB에 저장하지 않는다. 서버를 재시작하면 초기화되고, 서버를 여러 대로 늘리면 저장 방식을 바꿔야 한다.
+- **IP 처리**: IP는 저장하지 않는다. 비밀 값과 섞어 되돌릴 수 없게 바꾼 값과 횟수만 `app.rate_limits`에 두고, 정한 시간이 지나면 다음 글쓰기나 신고 때 지운다. Workers는 여러 곳에서 동시에 떠서 메모리로는 셀 수 없다.
 - **글 내용**: 일반 텍스트로만 다룬다. React가 기본으로 처리하므로 `dangerouslySetInnerHTML`을 쓰지 않는다.
 - **문제 글 관리**: 관리자 화면은 없다. Supabase 대시보드에서 신고된 글을 보고 되살리거나 지운다. SQL은 [DB_DESIGN.md](DB_DESIGN.md) 4장에 있다.
 
-**남는 한계**: 한 사람이 별점을 여러 번 줄 수 있고, 다른 사람의 닉네임을 쓸 수 있다. 신고가 들어와도 알림은 없어 운영자가 가끔 확인해야 한다. 여러 명이 짜면 멀쩡한 글도 숨길 수 있고, 같은 와이파이를 쓰는 사람들은 한 명으로 센다. 서버를 재시작하면 누가 신고했는지 잊어 같은 사람이 다시 신고할 수 있다.
+**남는 한계**: 한 사람이 별점을 여러 번 줄 수 있고, 다른 사람의 닉네임을 쓸 수 있다. 신고가 들어와도 알림은 없어 운영자가 가끔 확인해야 한다. 여러 명이 짜면 멀쩡한 글도 숨길 수 있고, 같은 와이파이를 쓰는 사람들은 한 명으로 센다. 하루가 지나면 같은 사람이 다시 신고할 수 있다.
 
 ## 7. Supabase 설정
 - **전용 스키마**: 테이블을 `public`이 아닌 `app` 스키마에 만든다. `public`의 새 테이블은 프로젝트 설정에 따라 Supabase Data API로 외부에 열릴 수 있고, 그러면 `password_hash`까지 읽힐 수 있다. `app`은 Data API 노출 목록에 넣지 않고, 테이블마다 RLS도 켜 둔다.
 - **연결 방식**: 공유 풀러의 세션 모드(포트 5432)를 쓴다. 직접 연결은 무료 요금제에서 IPv6만 된다.
 - **프로젝트**: 서울 리전의 `korea-tour`.
-- **연결 정보**: git에 올라가지 않는 `backend/.env`에만 둔다. 주소는 `DATABASE_URL`, 비밀번호는 `DATABASE_PASSWORD`에 나눠 넣는다. 화면 코드나 `VITE_` 변수에는 넣지 않는다.
+- **배포한 서버**: Cloudflare Hyperdrive를 거쳐 연결한다. DB 비밀번호는 Hyperdrive에 저장한다.
+- **연결 정보**: 내 PC에서는 git에 올라가지 않는 `backend/.env`에만 둔다. 주소는 `DATABASE_URL`, 비밀번호는 `DATABASE_PASSWORD`에 나눠 넣는다. 화면 코드나 `VITE_` 변수에는 넣지 않는다.
 - **무료 요금제**: 7일 동안 활동이 적으면 프로젝트가 멈출 수 있고, 백업을 내려받을 수 없다.
 
 참고: [연결 방식](https://supabase.com/docs/guides/database/connecting-to-postgres), [Data API 보안](https://supabase.com/docs/guides/api/securing-your-api), [무료 프로젝트 일시 정지](https://supabase.com/docs/guides/platform/free-project-pausing) (2026-12-22 확인)
@@ -200,17 +201,17 @@ React 화면 ──/api──▶ FastAPI ──▶ Supabase PostgreSQL
 
 ### 아직 정할 것
 1. **전화번호를 더 채울지**: 한 곳마다 호출이 한 번씩 늘어난다.
-2. **올릴 곳**: Render 무료 요금제로 준비했다. FastAPI가 화면도 함께 내보내 주소가 하나이므로 CORS 설정은 필요 없다. 방법은 [DEPLOY.md](DEPLOY.md)에 있다.
+2. **올릴 곳**: 화면은 Cloudflare Pages, 백엔드는 Cloudflare Workers(Python)로 정했다. Pages가 `/api` 요청을 백엔드에 넘겨 주소가 하나이므로 CORS 설정은 필요 없다. 방법은 [DEPLOY.md](DEPLOY.md)에 있다.
 
 ## 10. 폴더와 도구
 
 ```
 backend/
-  app/
+  src/worker.py    Cloudflare Workers의 시작 파일
+  src/app/
     main.py        앱 생성, 오류 모양 통일
-    config.py      환경 변수
+    config.py      내 PC의 환경 변수
     clock.py       한국 날짜
-    frontend.py    배포할 때 화면 내보내기
     db.py          DB 연결
     models.py      테이블
     schemas.py     요청과 응답 모양
@@ -219,12 +220,15 @@ backend/
     routers/       tours.py, reviews.py, comments.py, reports.py
   migrations/      테이블 변경 기록(Alembic)
   scripts/sync_tours.py  실제 여행지를 받아 tours에 넣기
+  scripts/connect_cloudflare.py  Cloudflare와 Supabase 잇기
   tests/
-  requirements.txt
+  requirements.txt     내 PC용 패키지
+  pyproject.toml       Workers용 패키지
+  wrangler.jsonc       Workers 설정
   .env.example
 ```
 
-FastAPI, Uvicorn, SQLAlchemy 2, psycopg 3, Alembic, pydantic-settings, argon2-cffi를 쓰고, 테스트는 pytest와 httpx로 한다. 테스트는 실제 데이터를 건드리지 않게 메모리 속 SQLite에서 돌린다.
+FastAPI, Uvicorn, SQLAlchemy 2, psycopg 3, Alembic, pydantic-settings를 쓰고(Workers에서는 psycopg 대신 pg8000), 테스트는 pytest와 httpx로 한다. 테스트는 실제 데이터를 건드리지 않게 메모리 속 SQLite에서 돌린다.
 
 ## 11. 만드는 순서
 진행 상황(2026-12-22): 1~5번을 했다. `backend/.env`의 `DATABASE_URL`을 비우면 Supabase 대신 내 PC의 SQLite 파일(`backend/dev.db`)을 쓴다. 받은 값은 개발용 화면 `/backend-data`에서 표로 볼 수 있다.

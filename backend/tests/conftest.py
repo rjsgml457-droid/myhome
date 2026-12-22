@@ -3,12 +3,13 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app.db import get_session, make_engine
 from app.main import app
-from app.security import password_limiter, report_limiter, same_report_limiter, write_limiter
+from app.models import RateLimit
 from app.tour_api import to_tour
 from scripts.sync_tours import replace_tours
 
@@ -26,11 +27,17 @@ def engine():
 @pytest.fixture
 def client(engine):
     def override():
-        with Session(engine) as session:
+        with Session(engine, expire_on_commit=False) as session:
             yield session
 
-    for limiter in (write_limiter, password_limiter, report_limiter, same_report_limiter):
-        limiter.hits.clear()
     app.dependency_overrides[get_session] = override
-    yield TestClient(app)
+    client = TestClient(app)
+
+    def clear_limits():
+        with Session(engine) as session:
+            session.execute(delete(RateLimit))
+            session.commit()
+
+    client.clear_limits = clear_limits
+    yield client
     app.dependency_overrides.clear()

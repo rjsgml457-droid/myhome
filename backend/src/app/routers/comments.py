@@ -35,11 +35,11 @@ def list_comments(
 @router.post("/reviews/{review_id}/comments", status_code=201, summary="댓글 쓰기")
 def create_comment(review_id: PostId, data: CommentIn, request: Request, session: SessionDep) -> CommentOut:
     find_review(session, review_id)
-    check_write_limit(request)
+    check_write_limit(session, request)
     comment = Comment(
         review_id=review_id,
         nickname=data.nickname,
-        password_hash=hash_password(data.password),
+        password_hash=hash_password(session, data.password),
         body=data.body,
     )
     session.add(comment)
@@ -52,6 +52,6 @@ def delete_comment(comment_id: PostId, data: PasswordIn, request: Request, sessi
     comment = session.get(Comment, comment_id)
     if comment is None or comment.hidden_at is not None:
         raise HTTPException(404, "댓글을 찾을 수 없어요. 이미 지워졌을 수 있어요.")
-    check_password(request, "comment", comment_id, data.password, comment.password_hash)
+    check_password(session, request, "comment", comment_id, data.password, comment.password_hash)
     session.delete(comment)
     session.commit()

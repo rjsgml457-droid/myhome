@@ -6,7 +6,6 @@
 frontend/   화면 (React + Vite)
 backend/    서버 (FastAPI), 테이블 변경 기록, 데이터 받는 스크립트, 테스트
 docs/       기획서, DB 설계서, 배포 안내
-render.yaml 배포 설정
 ```
 
 화면 → `/api` → FastAPI → Supabase PostgreSQL 순서로 연결돼요.
@@ -40,7 +39,7 @@ backend/.venv/Scripts/python -m pip install -r backend/requirements-dev.txt
 터미널 두 개에서 저장소 맨 위 폴더를 열고 하나씩 실행해요.
 
 ```powershell
-backend/.venv/Scripts/python -m uvicorn app.main:app --app-dir backend --port 8000 --reload --reload-dir backend/app
+backend/.venv/Scripts/python -m uvicorn app.main:app --app-dir backend/src --port 8000 --reload --reload-dir backend/src
 ```
 ```powershell
 npm --prefix frontend run dev
@@ -53,7 +52,7 @@ npm --prefix frontend run dev
 
 ## 배포
 
-[배포 안내](docs/DEPLOY.md)를 따라 하세요. 배포할 때는 FastAPI가 빌드된 화면까지 함께 내보내요.
+[배포 안내](docs/DEPLOY.md)를 따라 하세요. 화면은 Cloudflare Pages, 백엔드는 Cloudflare Workers에서 돌아가요.
 
 ## 확인
 

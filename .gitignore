@@ -31,6 +31,10 @@ dist-ssr
 
 # 백엔드
 backend/.venv
+backend/.venv-workers*
+backend/python_modules
+backend/pylock.toml
+.wrangler
 *.db
 *.db-*
 __pycache__

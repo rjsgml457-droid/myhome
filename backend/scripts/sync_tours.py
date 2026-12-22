@@ -12,8 +12,8 @@ from sqlalchemy.orm import Session
 
 from app.clock import today
 from app.config import settings
-from app.db import engine
-from app.models import Base, Review, Tour
+from app.db import local_engine
+from app.models import Review, Tour
 from app.tour_api import TourApi, TourApiError, to_tour
 
 AREAS = {"11": "서울", "26": "부산", "51": "강원", "50": "제주"}
@@ -53,9 +53,6 @@ def replace_tours(target: Engine, tours: list[dict]) -> int:
     """새로 받은 곳을 넣고 나머지는 지운다. 후기가 달린 곳은 남긴다."""
     if not tours:
         raise TourApiError("받은 여행지가 없어 DB를 바꾸지 않았어요.")
-    # PostgreSQL 테이블은 docs/DB_DESIGN.md의 SQL로 만든다. SQLite만 여기서 만든다.
-    if target.dialect.name == "sqlite":
-        Base.metadata.create_all(target)
     with Session(target) as session:
         for tour in tours:
             session.merge(Tour(**tour))
@@ -77,6 +74,7 @@ def main() -> None:
         sys.exit(".env.local에 TOUR_API_KEY가 없어요.")
     try:
         tours = collect(TourApi(settings.tour_api_key))
+        engine = local_engine()
         removed = replace_tours(engine, tours)
     except TourApiError as exc:
         sys.exit(f"실패: {exc}")
