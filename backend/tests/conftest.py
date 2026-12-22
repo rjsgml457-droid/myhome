@@ -8,7 +8,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.db import get_session, make_engine
 from app.main import app
-from app.security import password_limiter, write_limiter
+from app.security import password_limiter, report_limiter, same_report_limiter, write_limiter
 from app.tour_api import to_tour
 from scripts.sync_tours import replace_tours
 
@@ -29,8 +29,8 @@ def client(engine):
         with Session(engine) as session:
             yield session
 
-    write_limiter.hits.clear()
-    password_limiter.hits.clear()
+    for limiter in (write_limiter, password_limiter, report_limiter, same_report_limiter):
+        limiter.hits.clear()
     app.dependency_overrides[get_session] = override
     yield TestClient(app)
     app.dependency_overrides.clear()

@@ -22,6 +22,7 @@ def tours_with_rating():
             func.avg(Review.rating).label("rating_avg"),
             func.count().label("review_count"),
         )
+        .where(Review.hidden_at.is_(None))
         .group_by(Review.contentid)
         .subquery()
     )

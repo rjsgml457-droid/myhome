@@ -17,7 +17,10 @@ PostId = Annotated[int, Path(ge=1, le=MAX_ID)]
 
 def reviews_with_count():
     comment_count = (
-        select(func.count()).select_from(Comment).where(Comment.review_id == Review.id).scalar_subquery()
+        select(func.count())
+        .select_from(Comment)
+        .where(Comment.review_id == Review.id, Comment.hidden_at.is_(None))
+        .scalar_subquery()
     )
     # password_hash가 섞이지 않게 내보낼 컬럼만 고른다.
     return select(
@@ -39,7 +42,7 @@ def read_review(session: Session, review_id: int) -> ReviewOut:
 
 def find_review(session: Session, review_id: int) -> Review:
     review = session.get(Review, review_id)
-    if review is None:
+    if review is None or review.hidden_at is not None:
         raise HTTPException(404, "후기를 찾을 수 없어요. 이미 지워졌을 수 있어요.")
     return review
 
@@ -57,7 +60,7 @@ def list_reviews(
     before_id: Annotated[int | None, Query(ge=1, le=MAX_ID)] = None,
 ) -> ReviewList:
     check_tour(session, contentid)
-    query = reviews_with_count().where(Review.contentid == contentid)
+    query = reviews_with_count().where(Review.contentid == contentid, Review.hidden_at.is_(None))
     if before_id is not None:
         query = query.where(Review.id < before_id)
     # 한 개를 더 읽어 다음 글이 있는지 안다.

@@ -1,5 +1,5 @@
 from datetime import date, datetime, timezone
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 
@@ -99,3 +99,11 @@ class CommentOut(BaseModel):
 class CommentList(BaseModel):
     items: list[CommentOut]
     has_more: bool
+
+
+class ReportIn(BaseModel):
+    reason: Literal["spam", "abuse", "sexual", "privacy", "other"]
+
+
+class ReportOut(BaseModel):
+    hidden: bool

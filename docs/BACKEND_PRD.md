@@ -16,12 +16,13 @@
 | 작성자 | 닉네임 직접 입력, 비우면 "익명" |
 | 수정·삭제 | 글마다 정한 비밀번호로 확인 |
 | 별점 | 1~5점. 여행지마다 평균과 후기 수를 보여 준다 |
-| 추가 기능 | 댓글 |
-| 넣지 않는 것 | 좋아요, 신고와 자동 숨김, 사진 올리기, 회원가입 |
+| 추가 기능 | 댓글, 신고와 자동 숨김 |
+| 넣지 않는 것 | 좋아요, 사진 올리기, 회원가입 |
 
 질문으로 정하지 않아 **이 문서에서 임시로 정한 것**은 다음과 같다. 다르게 하고 싶으면 개발 전에 바꾼다.
 - 댓글에도 비밀번호를 받고, 삭제만 된다. 댓글 수정과 대댓글은 없다.
 - 후기를 지우면 달린 댓글도 함께 지운다. 되돌릴 수 없다.
+- 신고는 서로 다른 방문자 3명이 하면 글을 숨긴다(`backend/app/routers/reports.py`의 `HIDE_AFTER`).
 - 찜은 지금처럼 브라우저 `localStorage`에 둔다. 로그인이 없어 서버에 옮겨도 이점이 없다.
 
 ## 3. 전체 구조
@@ -35,7 +36,7 @@ React 화면 ──/api──▶ FastAPI ──▶ Supabase PostgreSQL
 
 ## 4. 데이터
 
-테이블은 `tours`, `reviews`, `comments` 세 개다. 만드는 SQL과 조회 방법은 [DB_DESIGN.md](DB_DESIGN.md)에 있다. 여행지 하나에 후기가 여러 개, 후기 하나에 댓글이 여러 개 달린다.
+테이블은 `tours`, `reviews`, `comments`, `reports` 네 개다. 만드는 SQL과 조회 방법은 [DB_DESIGN.md](DB_DESIGN.md)에 있다. 여행지 하나에 후기가 여러 개, 후기 하나에 댓글이 여러 개 달린다.
 
 ### 4.1 `tours` 여행지
 화면이 실제로 쓰는 값만 담는다. 이름은 TourAPI와 같게 두어 `frontend/src/lib/tour.js`의 `toTour()`를 그대로 쓴다.
@@ -97,6 +98,8 @@ React 화면 ──/api──▶ FastAPI ──▶ Supabase PostgreSQL
 | `GET /api/reviews/{id}/comments` | 댓글 목록, 오래된 순. `limit`(기본 50, 최대 100), `after_id` |
 | `POST /api/reviews/{id}/comments` | 댓글 쓰기 |
 | `POST /api/comments/{id}/delete` | 댓글 삭제 |
+| `POST /api/reviews/{id}/report` | 후기 신고. `{ reason }`을 보내고 `{ hidden }`을 받는다 |
+| `POST /api/comments/{id}/report` | 댓글 신고. 위와 같다 |
 | `GET /api/health` | 서버와 DB 연결 확인 |
 
 - 삭제에 `DELETE` 대신 `POST …/delete`를 쓴다. 비밀번호를 본문에 담아야 하는데, `DELETE`의 본문은 중간 서버가 버릴 수 있다. 주소에 넣으면 접속 기록에 남는다.
@@ -144,7 +147,7 @@ React 화면 ──/api──▶ FastAPI ──▶ Supabase PostgreSQL
 | 403 | `wrong_password` | 비밀번호가 다르다 |
 | 404 | `not_found` | 여행지, 후기, 댓글이 없다 |
 | 422 | `invalid_input` | 글자 수나 별점 범위를 벗어났다 |
-| 429 | `too_many_requests` | 너무 자주 쓰거나 비밀번호를 여러 번 틀렸다 |
+| 429 | `too_many_requests` | 너무 자주 쓰거나 신고했다. 비밀번호를 여러 번 틀렸다. 이미 신고한 글이다 |
 | 503 | `db_unavailable` | DB에 연결할 수 없다 |
 
 ## 6. 익명 게시판 안전장치
@@ -153,11 +156,12 @@ React 화면 ──/api──▶ FastAPI ──▶ Supabase PostgreSQL
 - **비밀번호**: 4~64자. Argon2 해시로만 저장하고 로그에 남기지 않는다. 잊으면 찾을 수 없다고 입력 칸 옆에 안내한다.
 - **비밀번호 대입 막기**: 같은 IP가 같은 글에 10분 동안 5번 틀리면 잠시 막는다.
 - **도배 막기**: 같은 IP는 후기와 댓글을 합쳐 1분에 5개까지 쓴다.
+- **신고**: 서로 다른 IP 3곳에서 신고하면 글을 숨긴다. 숨긴 글은 목록, 별점 평균, 개수에서 빠지고 작성자도 볼 수 없다. 지우지는 않아 되살릴 수 있다. 같은 IP는 같은 글을 하루에 한 번, 모두 합쳐 10분에 10번까지 신고한다.
 - **IP 처리**: 위 횟수를 세는 동안 서버 메모리에만 두고 DB에 저장하지 않는다. 서버를 재시작하면 초기화되고, 서버를 여러 대로 늘리면 저장 방식을 바꿔야 한다.
 - **글 내용**: 일반 텍스트로만 다룬다. React가 기본으로 처리하므로 `dangerouslySetInnerHTML`을 쓰지 않는다.
-- **문제 글 지우기**: 관리자 화면은 없다. Supabase 대시보드에서 직접 지운다.
+- **문제 글 관리**: 관리자 화면은 없다. Supabase 대시보드에서 신고된 글을 보고 되살리거나 지운다. SQL은 [DB_DESIGN.md](DB_DESIGN.md) 4장에 있다.
 
-**남는 한계**: 한 사람이 별점을 여러 번 줄 수 있고, 다른 사람의 닉네임을 쓸 수 있다. 신고 기능이 없어 문제 글은 운영자가 직접 찾아야 한다. 인터넷에 공개하기 전에 신고 기능을 다시 검토한다.
+**남는 한계**: 한 사람이 별점을 여러 번 줄 수 있고, 다른 사람의 닉네임을 쓸 수 있다. 신고가 들어와도 알림은 없어 운영자가 가끔 확인해야 한다. 여러 명이 짜면 멀쩡한 글도 숨길 수 있고, 같은 와이파이를 쓰는 사람들은 한 명으로 센다. 서버를 재시작하면 누가 신고했는지 잊어 같은 사람이 다시 신고할 수 있다.
 
 ## 7. Supabase 설정
 - **전용 스키마**: 테이블을 `public`이 아닌 `app` 스키마에 만든다. `public`의 새 테이블은 프로젝트 설정에 따라 Supabase Data API로 외부에 열릴 수 있고, 그러면 `password_hash`까지 읽힐 수 있다. `app`은 Data API 노출 목록에 넣지 않고, 테이블마다 RLS도 켜 둔다.
@@ -209,7 +213,7 @@ backend/
     schemas.py     요청과 응답 모양
     tour_api.py    한국관광공사 API 호출
     security.py    비밀번호 해시, 횟수 제한
-    routers/       tours.py, reviews.py, comments.py
+    routers/       tours.py, reviews.py, comments.py, reports.py
   migrations/      테이블 변경 기록(Alembic)
   scripts/sync_tours.py  실제 여행지를 받아 tours에 넣기
   tests/
@@ -243,6 +247,7 @@ FastAPI, Uvicorn, SQLAlchemy 2, psycopg 3, Alembic, pydantic-settings, argon2-cf
 - 틀린 비밀번호로는 수정·삭제되지 않는다. 5번 틀리면 잠시 막힌다.
 - 후기를 지우면 댓글도 사라진다.
 - `<script>`를 써도 실행되지 않고 글자로 보인다.
+- 서로 다른 방문자 3명이 신고하면 글이 사라지고, 같은 사람이 여러 번 신고해도 한 번으로 센다.
 
 **안전**
 - 어떤 응답에도 `password`나 `password_hash`가 없다.

@@ -39,6 +39,8 @@ class Review(Base):
     body: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # 신고로 숨긴 시각. 숨긴 글은 어디에도 내보내지 않는다.
+    hidden_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 Index("reviews_contentid_id_idx", Review.contentid, Review.id.desc())
@@ -53,6 +55,23 @@ class Comment(Base):
     password_hash: Mapped[str] = mapped_column(Text)
     body: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    hidden_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 Index("comments_review_id_id_idx", Comment.review_id, Comment.id)
+
+
+class Report(Base):
+    """후기나 댓글 하나에 대한 신고. 둘 중 하나의 id만 있다."""
+
+    __tablename__ = "reports"
+
+    id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True)
+    review_id: Mapped[int | None] = mapped_column(ForeignKey("app.reviews.id", ondelete="CASCADE"))
+    comment_id: Mapped[int | None] = mapped_column(ForeignKey("app.comments.id", ondelete="CASCADE"))
+    reason: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+Index("reports_review_id_idx", Report.review_id)
+Index("reports_comment_id_idx", Report.comment_id)

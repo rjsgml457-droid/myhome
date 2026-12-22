@@ -41,6 +41,9 @@ class Limiter:
 write_limiter = Limiter(5, 60, "글을 너무 자주 쓰고 있어요. 1분 뒤에 다시 써 주세요.")
 password_limiter = Limiter(5, 600, "비밀번호를 여러 번 틀렸어요. 10분 뒤에 다시 시도해 주세요.")
 
+report_limiter = Limiter(10, 600, "신고를 너무 자주 하고 있어요. 10분 뒤에 다시 시도해 주세요.")
+same_report_limiter = Limiter(1, 24 * 60 * 60, "이미 신고한 글이에요.")
+
 
 def client_ip(request: Request) -> str:
     return request.client.host if request.client else ""
@@ -59,3 +62,9 @@ def check_password(request: Request, kind: str, post_id: int, password: str, pas
     except VerifyMismatchError:
         raise HTTPException(403, "비밀번호가 달라요.") from None
     password_limiter.reset(key)
+
+
+def check_report_limit(request: Request, kind: str, post_id: int) -> None:
+    ip = client_ip(request)
+    report_limiter.hit(ip)
+    same_report_limiter.hit((ip, kind, post_id))

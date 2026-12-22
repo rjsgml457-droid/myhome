@@ -96,6 +96,14 @@
   text-underline-offset: 4px;
 }
 
+.btn-quiet {
+  color: var(--muted);
+}
+
+.report-reason {
+  max-width: 260px;
+}
+
 .star-picker {
   margin: 0;
   padding: 0;

@@ -3,10 +3,11 @@ import { sendJson } from '../../lib/api'
 import { dateText } from '../../lib/dates'
 import Comments from './Comments'
 import DeleteForm from './DeleteForm'
+import ReportForm from './ReportForm'
 import ReviewForm from './ReviewForm'
 
 export default function ReviewItem({ review, onSaved, onRemoved, onCount }) {
-  const [mode, setMode] = useState('view') // view, edit, delete
+  const [mode, setMode] = useState('view') // view, edit, delete, report
   const [showComments, setShowComments] = useState(false)
 
   async function remove(password) {
@@ -52,6 +53,14 @@ export default function ReviewItem({ review, onSaved, onRemoved, onCount }) {
         />
       )}
 
+      {mode === 'report' && (
+        <ReportForm
+          url={`/api/reviews/${review.id}`}
+          onHidden={() => onRemoved(review.id)}
+          onClose={() => setMode('view')}
+        />
+      )}
+
       {mode === 'view' && (
         <div className="review-actions">
           <button
@@ -67,6 +76,9 @@ export default function ReviewItem({ review, onSaved, onRemoved, onCount }) {
           </button>
           <button type="button" className="btn-text" onClick={() => setMode('delete')}>
             삭제<span className="sr">: {review.nickname}의 후기</span>
+          </button>
+          <button type="button" className="btn-text btn-quiet" onClick={() => setMode('report')}>
+            신고<span className="sr">: {review.nickname}의 후기</span>
           </button>
         </div>
       )}

@@ -5,11 +5,12 @@ import { useFeed } from '../../lib/useFeed'
 import { useSubmit } from '../../lib/useSubmit'
 import AuthorFields from './AuthorFields'
 import DeleteForm from './DeleteForm'
+import ReportForm from './ReportForm'
 
 export default function Comments({ review, onCount }) {
   const url = `/api/reviews/${review.id}/comments`
   const feed = useFeed(url, 'after_id')
-  const [deleting, setDeleting] = useState(null)
+  const [open, setOpen] = useState(null) // { id, mode: 'delete' | 'report' }
   const [body, setBody] = useState('')
   const [nickname, setNickname] = useState('')
   const [password, setPassword] = useState('')
@@ -21,11 +22,15 @@ export default function Comments({ review, onCount }) {
     setPassword('')
   })
 
-  async function remove(id, pw) {
-    await sendJson('POST', `/api/comments/${id}/delete`, { password: pw })
+  function drop(id) {
     feed.remove(id)
     onCount(-1)
-    setDeleting(null)
+    setOpen(null)
+  }
+
+  async function remove(id, pw) {
+    await sendJson('POST', `/api/comments/${id}/delete`, { password: pw })
+    drop(id)
   }
 
   return (
@@ -37,16 +42,30 @@ export default function Comments({ review, onCount }) {
               <div className="review-head">
                 <strong>{comment.nickname}</strong>
                 <time dateTime={comment.created_at}>{dateText(comment.created_at)}</time>
-                <button type="button" className="btn-text" onClick={() => setDeleting(comment.id)}>
+                <button type="button" className="btn-text" onClick={() => setOpen({ id: comment.id, mode: 'delete' })}>
                   삭제<span className="sr">: {comment.nickname}의 댓글</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn-text btn-quiet"
+                  onClick={() => setOpen({ id: comment.id, mode: 'report' })}
+                >
+                  신고<span className="sr">: {comment.nickname}의 댓글</span>
                 </button>
               </div>
               <p className="review-body">{comment.body}</p>
-              {deleting === comment.id && (
+              {open?.id === comment.id && open.mode === 'delete' && (
                 <DeleteForm
                   message="지운 댓글은 되돌릴 수 없어요."
                   onDelete={(pw) => remove(comment.id, pw)}
-                  onCancel={() => setDeleting(null)}
+                  onCancel={() => setOpen(null)}
+                />
+              )}
+              {open?.id === comment.id && open.mode === 'report' && (
+                <ReportForm
+                  url={`/api/comments/${comment.id}`}
+                  onHidden={() => drop(comment.id)}
+                  onClose={() => setOpen(null)}
                 />
               )}
             </li>

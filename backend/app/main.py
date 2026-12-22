@@ -12,7 +12,7 @@ from starlette.exceptions import HTTPException
 
 from .db import engine, get_session
 from .models import Base
-from .routers import comments, reviews, tours
+from .routers import comments, reports, reviews, tours
 
 logger = logging.getLogger("uvicorn.error")
 ERROR_CODES = {403: "wrong_password", 404: "not_found", 422: "invalid_input", 429: "too_many_requests"}
@@ -30,6 +30,7 @@ app = FastAPI(title="주말출발 API", lifespan=lifespan)
 app.include_router(tours.router)
 app.include_router(reviews.router)
 app.include_router(comments.router)
+app.include_router(reports.router)
 
 
 def error(status: int, code: str, message: str) -> JSONResponse:

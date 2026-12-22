@@ -25,7 +25,7 @@ def list_comments(
     find_review(session, review_id)
     rows = session.scalars(
         select(Comment)
-        .where(Comment.review_id == review_id, Comment.id > after_id)
+        .where(Comment.review_id == review_id, Comment.id > after_id, Comment.hidden_at.is_(None))
         .order_by(Comment.id)
         .limit(limit + 1)
     ).all()
@@ -50,7 +50,7 @@ def create_comment(review_id: PostId, data: CommentIn, request: Request, session
 @router.post("/comments/{comment_id}/delete", status_code=204, summary="댓글 삭제")
 def delete_comment(comment_id: PostId, data: PasswordIn, request: Request, session: SessionDep) -> None:
     comment = session.get(Comment, comment_id)
-    if comment is None:
+    if comment is None or comment.hidden_at is not None:
         raise HTTPException(404, "댓글을 찾을 수 없어요. 이미 지워졌을 수 있어요.")
     check_password(request, "comment", comment_id, data.password, comment.password_hash)
     session.delete(comment)

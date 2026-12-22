@@ -8,6 +8,8 @@
 erDiagram
     tours ||--o{ reviews : "후기가 달린다"
     reviews ||--o{ comments : "댓글이 달린다"
+    reviews ||--o{ reports : "신고된다"
+    comments ||--o{ reports : "신고된다"
 
     tours {
         text contentid PK
@@ -31,6 +33,7 @@ erDiagram
         text body
         timestamptz created_at
         timestamptz updated_at
+        timestamptz hidden_at
     }
     comments {
         bigint id PK
@@ -38,6 +41,14 @@ erDiagram
         text nickname
         text password_hash
         text body
+        timestamptz created_at
+        timestamptz hidden_at
+    }
+    reports {
+        bigint id PK
+        bigint review_id FK
+        bigint comment_id FK
+        text reason
         timestamptz created_at
     }
 ```
@@ -47,6 +58,7 @@ erDiagram
 | `app.tours` | 여행지 | 데이터 넣는 스크립트만. 방문자는 읽기만 한다 |
 | `app.reviews` | 여행지별 익명 후기와 별점 | 방문자 |
 | `app.comments` | 후기에 달린 익명 댓글 | 방문자 |
+| `app.reports` | 후기나 댓글에 대한 신고 | 방문자. 운영자가 읽는다 |
 
 모두 `app` 스키마에 만든다. Supabase 기본 스키마인 `public`은 외부 API로 열릴 수 있어 쓰지 않는다.
 
@@ -83,6 +95,7 @@ erDiagram
 | `body` | text | 불가 | | 1~1000자, 공백만 있을 수 없다 |
 | `created_at` | timestamptz | 불가 | 현재 시각 | 쓴 시각 |
 | `updated_at` | timestamptz | 가능 | | 고친 시각. NULL이면 고친 적 없음 |
+| `hidden_at` | timestamptz | 가능 | | 신고로 숨긴 시각. NULL이면 보인다 |
 
 ### 2.3 `app.comments`
 
@@ -94,20 +107,34 @@ erDiagram
 | `password_hash` | text | 불가 | | Argon2 해시. API 응답과 로그에 넣지 않는다 |
 | `body` | text | 불가 | | 1~300자, 공백만 있을 수 없다 |
 | `created_at` | timestamptz | 불가 | 현재 시각 | 쓴 시각 |
+| `hidden_at` | timestamptz | 가능 | | 신고로 숨긴 시각. NULL이면 보인다 |
 
 댓글은 수정이 없어 `updated_at`을 두지 않는다.
 
-### 2.4 인덱스
+### 2.4 `app.reports`
+
+| 컬럼 | 형식 | 빈 값(NULL) | 기본값 | 규칙과 뜻 |
+|---|---|---|---|---|
+| `id` | bigint | 불가 | 자동 증가 | **기본 키** |
+| `review_id` | bigint | 가능 | | **외래 키** → `reviews.id`. 후기를 지우면 함께 지워진다 |
+| `comment_id` | bigint | 가능 | | **외래 키** → `comments.id`. 댓글을 지우면 함께 지워진다 |
+| `reason` | text | 불가 | | `spam` 광고나 도배, `abuse` 욕설이나 비방, `sexual` 음란한 내용, `privacy` 개인정보 노출, `other` 그 밖의 문제 |
+| `created_at` | timestamptz | 불가 | 현재 시각 | 신고한 시각 |
+
+`review_id`와 `comment_id` 중 하나만 값이 있다. 신고한 사람의 정보는 저장하지 않는다.
+
+### 2.5 인덱스
 
 | 인덱스 | 쓰는 곳 |
 |---|---|
 | `reviews (contentid, id DESC)` | 여행지의 후기를 최신순으로 읽기, 별점 평균 계산, 외래 키 확인 |
 | `comments (review_id, id)` | 후기의 댓글을 오래된 순으로 읽기, 댓글 수 세기, 후기 삭제 때 함께 지우기 |
+| `reports (review_id)`, `reports (comment_id)` | 글의 신고 수 세기, 글 삭제 때 함께 지우기 |
 
 이름 검색용 인덱스는 만들지 않는다. "포함" 검색에는 일반 인덱스가 듣지 않고, 12건에는 필요도 없다. 실제 데이터로 바꿔 검색이 느려지면 `pg_trgm` 확장을 검토한다.
 
 ## 3. 만드는 SQL
-아래 SQL은 `backend/migrations/versions/`의 Alembic 마이그레이션 0001과 0002이고, 2026-12-22에 Supabase에 적용했다. `backend` 폴더에서 `.venv\Scripts\python -m alembic upgrade head`로 실행한다. 스키마는 `migrations/env.py`가 만든다. 이제 마이그레이션이 기준이고, 구조를 바꾸면 `models.py`와 이 문서도 함께 고친다.
+아래 SQL은 `backend/migrations/versions/`의 Alembic 마이그레이션 0001~0003이고, 2026-12-22에 Supabase에 적용했다. `backend` 폴더에서 `.venv\Scripts\python -m alembic upgrade head`로 실행한다. 스키마는 `migrations/env.py`가 만든다. 이제 마이그레이션이 기준이고, 구조를 바꾸면 `models.py`와 이 문서도 함께 고친다.
 
 ```sql
 create schema app;
@@ -157,6 +184,24 @@ alter table app.alembic_version enable row level security;
 
 -- 0002_add_event_dates.py
 alter table app.tours add column eventstartdate date, add column eventenddate date;
+
+-- 0003_add_reports.py
+alter table app.reviews add column hidden_at timestamptz;
+alter table app.comments add column hidden_at timestamptz;
+
+create table app.reports (
+  id          bigint generated always as identity primary key,
+  review_id   bigint references app.reviews (id) on delete cascade,
+  comment_id  bigint references app.comments (id) on delete cascade,
+  reason      text not null check (reason in ('spam', 'abuse', 'sexual', 'privacy', 'other')),
+  created_at  timestamptz not null default now(),
+  check (num_nonnulls(review_id, comment_id) = 1)
+);
+
+create index reports_review_id_idx on app.reports (review_id);
+create index reports_comment_id_idx on app.reports (comment_id);
+
+alter table app.reports enable row level security;
 ```
 
 - 백엔드는 테이블을 만든 계정으로 접속하므로 RLS의 영향을 받지 않는다. 다른 계정으로 접속하게 바꾸면 권한과 정책을 따로 줘야 한다.
@@ -172,6 +217,7 @@ from app.tours t
 left join (
   select contentid, round(avg(rating), 1) as rating_avg, count(*) as review_count
   from app.reviews
+  where hidden_at is null
   group by contentid
 ) r using (contentid)
 where t.title ilike :pattern escape '\'
@@ -184,9 +230,10 @@ limit :limit offset :offset;
 **후기 목록** (`GET /api/tours/{contentid}/reviews`)
 ```sql
 select r.id, r.contentid, r.nickname, r.rating, r.body, r.created_at, r.updated_at,
-       (select count(*) from app.comments c where c.review_id = r.id) as comment_count
+       (select count(*) from app.comments c where c.review_id = r.id and c.hidden_at is null) as comment_count
 from app.reviews r
 where r.contentid = :contentid
+  and r.hidden_at is null
   and (cast(:before_id as bigint) is null or r.id < :before_id)
 order by r.id desc
 limit :limit_plus_one;
@@ -198,6 +245,28 @@ limit :limit_plus_one;
 update app.reviews
 set rating = :rating, body = :body, updated_at = now()
 where id = :id;
+```
+
+**신고된 글 관리** — 관리자 화면이 없어 Supabase 대시보드의 SQL Editor에서 실행한다. 숫자 `1`은 처리할 글의 id로 바꾼다.
+
+신고된 후기 보기. 댓글은 `reviews`를 `comments`로, `review_id`를 `comment_id`로 바꾼다.
+```sql
+select r.id, r.nickname, r.body, r.hidden_at, count(*) as reports, string_agg(distinct p.reason, ', ') as reasons
+from app.reviews r
+join app.reports p on p.review_id = r.id
+group by r.id
+order by max(p.created_at) desc;
+```
+문제없는 후기 되살리기. 신고도 함께 지워야 다음 신고 한 번에 다시 숨겨지지 않는다.
+```sql
+begin;
+delete from app.reports where review_id = 1;
+update app.reviews set hidden_at = null where id = 1;
+commit;
+```
+후기를 완전히 지우기. 댓글과 신고도 지워지고 되돌릴 수 없다.
+```sql
+delete from app.reviews where id = 1;
 ```
 
 ## 5. 여행지 데이터
@@ -217,5 +286,4 @@ where id = :id;
 | 기능 | 추가할 것 |
 |---|---|
 | 지역 필터 | `tours`에 법정동 코드 `ldong_regn_cd`, `ldong_signgu_cd` |
-| 신고와 숨김 | `reports` 테이블, `reviews`와 `comments`에 `hidden_at` |
 | 사진 | 사진 테이블과 Supabase Storage |
