@@ -28,10 +28,11 @@
 ## 3. 다시 올리기
 
 - **화면**: `main`에 push하면 Pages가 자동으로 올린다.
-- **백엔드**: [uv](https://docs.astral.sh/uv/)를 설치하고 `backend` 폴더에서 실행한다. uv가 `backend/.venv`를 함께 쓰지 않게 이름을 따로 정한다.
-  ```powershell
-  $env:UV_PROJECT_ENVIRONMENT=".venv-workers-cli"; uv run pywrangler deploy
-  ```
+- **백엔드**: `main`에 push하면 Workers Builds가 자동으로 올린다. `backend` 폴더가 바뀔 때만 실행한다.
+  - 루트 디렉터리 `backend`, 빌드 명령 없음, 배포 명령 `uv run pywrangler deploy`
+  - 빌드 변수 `SKIP_DEPENDENCY_INSTALL=1`: 내 PC용 `requirements.txt`를 설치하지 않는다.
+  - 결과는 Cloudflare의 `myhome-api` → Deployments에서 본다.
+- **패키지 버전**: `backend/pyproject.toml`을 고치면 `backend` 폴더에서 `uv lock`을 실행해 `uv.lock`도 함께 올린다.
 
 ## 4. 알아 둘 것
 
