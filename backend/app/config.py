@@ -1,5 +1,7 @@
 from pathlib import Path
+from typing import Literal, Self
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL, make_url
 
@@ -8,11 +10,31 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 class Settings(BaseSettings):
     # 인증키는 화면 개발 서버와 같은 파일(.env.local)에서 읽는다.
-    model_config = SettingsConfigDict(env_file=(BACKEND_DIR.parent / ".env.local", BACKEND_DIR / ".env"), extra="ignore")
+    # hide_input_in_errors: 설정이 잘못됐을 때 오류 로그에 비밀번호가 찍히지 않게 한다.
+    model_config = SettingsConfigDict(
+        env_file=(BACKEND_DIR.parent / ".env.local", BACKEND_DIR / ".env"),
+        extra="ignore",
+        hide_input_in_errors=True,
+    )
 
     database_url: str = ""
     database_password: str = ""
     tour_api_key: str = ""
+    # production이면 빌드된 화면도 함께 내보낸다.
+    app_env: Literal["development", "production"] = "development"
+    # 앞단 서버가 방문자 IP를 담아 주는 헤더. 방문자가 꾸밀 수 없는 헤더만 넣는다.
+    client_ip_header: str = ""
+
+    @model_validator(mode="after")
+    def check_production(self) -> Self:
+        # 빠뜨리면 글이 임시 SQLite 파일에 쌓이다가 서버를 다시 켤 때 사라진다.
+        if self.production and not self.database_url.strip():
+            raise ValueError("배포할 때는 DATABASE_URL이 꼭 필요해요.")
+        return self
+
+    @property
+    def production(self) -> bool:
+        return self.app_env == "production"
 
     @property
     def sqlalchemy_url(self) -> URL:

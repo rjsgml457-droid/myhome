@@ -5,7 +5,8 @@
 ```
 frontend/   화면 (React + Vite)
 backend/    서버 (FastAPI), 테이블 변경 기록, 데이터 받는 스크립트, 테스트
-docs/       기획서와 DB 설계서
+docs/       기획서, DB 설계서, 배포 안내
+render.yaml 배포 설정
 ```
 
 화면 → `/api` → FastAPI → Supabase PostgreSQL 순서로 연결돼요.
@@ -49,6 +50,10 @@ npm --prefix frontend run dev
 - API 문서: http://localhost:8000/docs
 
 `backend/.env`를 고치면 백엔드를 다시 켜야 적용돼요.
+
+## 배포
+
+[배포 안내](docs/DEPLOY.md)를 따라 하세요. 배포할 때는 FastAPI가 빌드된 화면까지 함께 내보내요.
 
 ## 확인
 

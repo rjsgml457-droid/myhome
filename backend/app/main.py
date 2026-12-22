@@ -10,7 +10,9 @@ from sqlalchemy.exc import DataError, DBAPIError
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException
 
+from .config import BACKEND_DIR, settings
 from .db import engine, get_session
+from .frontend import add_frontend
 from .models import Base
 from .routers import comments, reports, reviews, tours
 
@@ -26,11 +28,25 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="주말출발 API", lifespan=lifespan)
+# API 문서(/docs)는 개발할 때만 연다.
+app = FastAPI(
+    title="주말출발 API",
+    lifespan=lifespan,
+    openapi_url=None if settings.production else "/openapi.json",
+)
 app.include_router(tours.router)
 app.include_router(reviews.router)
 app.include_router(comments.router)
 app.include_router(reports.router)
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return response
 
 
 def error(status: int, code: str, message: str) -> JSONResponse:
@@ -63,3 +79,8 @@ def on_db_error(_: Request, exc: DBAPIError):
 def health(session: Annotated[Session, Depends(get_session)]):
     session.execute(text("select 1"))
     return {"status": "ok", "database": session.get_bind().dialect.name}
+
+
+# 나머지 주소를 모두 받으므로 API보다 뒤에 둔다.
+if settings.production:
+    add_frontend(app, BACKEND_DIR.parent / "frontend" / "dist")

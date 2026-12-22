@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from ..models import Comment
 from ..schemas import CommentIn, CommentList, CommentOut, PasswordIn
-from ..security import check_password, check_write_limit, hasher
+from ..security import check_password, check_write_limit, hash_password
 from .reviews import MAX_ID, PostId, SessionDep, find_review
 
 router = APIRouter(prefix="/api", tags=["댓글"])
@@ -39,7 +39,7 @@ def create_comment(review_id: PostId, data: CommentIn, request: Request, session
     comment = Comment(
         review_id=review_id,
         nickname=data.nickname,
-        password_hash=hasher.hash(data.password),
+        password_hash=hash_password(data.password),
         body=data.body,
     )
     session.add(comment)

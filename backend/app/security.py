@@ -1,15 +1,25 @@
 """글 비밀번호와 횟수 제한. 횟수는 서버 메모리에만 두므로 서버를 여러 대로 늘리면 저장 방식을 바꿔야 한다."""
 
+import ipaddress
 import time
 from collections import deque
 from collections.abc import Hashable
-from threading import Lock
+from threading import BoundedSemaphore, Lock
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 from fastapi import HTTPException, Request
 
+from .config import settings
+
 hasher = PasswordHasher()
+# 해시 하나에 메모리를 64MB 쓴다. 작은 서버가 버티도록 한 번에 2개까지만 계산한다.
+hash_slots = BoundedSemaphore(2)
+
+
+def hash_password(password: str) -> str:
+    with hash_slots:
+        return hasher.hash(password)
 
 
 class Limiter:
@@ -46,7 +56,17 @@ same_report_limiter = Limiter(1, 24 * 60 * 60, "이미 신고한 글이에요.")
 
 
 def client_ip(request: Request) -> str:
-    return request.client.host if request.client else ""
+    value = request.headers.get(settings.client_ip_header, "") if settings.client_ip_header else ""
+    if not value:
+        value = request.client.host if request.client else ""
+    try:
+        ip = ipaddress.ip_address(value.strip())
+    except ValueError:
+        return value
+    if ip.version == 6:
+        # IPv6는 한 사람이 뒤쪽 64비트를 마음대로 바꿀 수 있어 앞부분으로만 구분한다.
+        return str(ipaddress.ip_network((ip, 64), strict=False))
+    return str(ip)
 
 
 def check_write_limit(request: Request) -> None:
@@ -58,7 +78,8 @@ def check_password(request: Request, kind: str, post_id: int, password: str, pas
     # 확인하기 전에 세어야, 한꺼번에 여러 번 보내서 제한을 넘기지 못한다.
     password_limiter.hit(key)
     try:
-        hasher.verify(password_hash, password)
+        with hash_slots:
+            hasher.verify(password_hash, password)
     except VerifyMismatchError:
         raise HTTPException(403, "비밀번호가 달라요.") from None
     password_limiter.reset(key)

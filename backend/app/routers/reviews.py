@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from ..db import get_session
 from ..models import Comment, Review, Tour
 from ..schemas import PasswordIn, ReviewEdit, ReviewIn, ReviewList, ReviewOut
-from ..security import check_password, check_write_limit, hasher
+from ..security import check_password, check_write_limit, hash_password
 
 router = APIRouter(prefix="/api", tags=["후기"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -75,7 +75,7 @@ def create_review(contentid: str, data: ReviewIn, request: Request, session: Ses
     review = Review(
         contentid=contentid,
         nickname=data.nickname,
-        password_hash=hasher.hash(data.password),
+        password_hash=hash_password(data.password),
         rating=data.rating,
         body=data.body,
     )
